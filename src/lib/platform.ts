@@ -1,9 +1,9 @@
 import type { Frame, Stage } from './arcade'
 
 type Point = { x: number; y: number }
-type Enemy = Point & { kind: 'buckwheat' | 'rice' | 'boss'; hp: number; flash: number }
+type Enemy = Point & { kind: 'buckwheat' | 'rice'; hp: number; flash: number }
 type Round = { origin: Point; target: Enemy; gun: number; age: number; duration: number }
-type Folder = { origin: Point; goal: Point; age: number; duration: number; side: number; number: number }
+type Folder = { origin: Point; landing: number; start: number; duration: number; number: number }
 type Flash = Point & { text: string; age: number; big: boolean }
 
 const guns = [
@@ -108,27 +108,114 @@ function file(c: CanvasRenderingContext2D, x: number, y: number, u: number, angl
   c.restore()
 }
 
-export function createPlatform(): Stage {
+function street(frame: Frame, withLedges: boolean) {
+  const { ctx: c, w, h, reduced, seconds } = frame
+  const u = Math.min(w / 365, h / 255)
+  const ground = h * 0.86
+  const sx = w / 100
+  const sy = h / 100
+  const px = (p: Point) => p.x * sx
+  const py = (p: Point) => ground - p.y * sy
+  const distance = (a: Point, b: Point) => Math.hypot(px(a) - px(b), py(a) - py(b)) / u
+  const motion = reduced ? 0 : seconds
+  const ledges = withLedges
+    ? [
+        { x: 22 + Math.sin(motion * 1.6) * 6, y: 19, width: 21 },
+        { x: 78 - Math.sin(motion * 1.6) * 6, y: 19, width: 21 },
+        { x: 50 + Math.sin(motion * 1.2) * 8, y: 37, width: 19 },
+      ]
+    : []
+
+  city(frame, u, ground)
+  for (const p of ledges) ledge(c, px(p), py(p), p.width * sx, u)
+  return { u, ground, sx, sy, px, py, distance, ledges, motion }
+}
+
+type Street = ReturnType<typeof street>
+
+function createRunner() {
   // x spans 0..100, y is elevation above the street as a percentage of the canvas.
   const hero = { x: 50, y: 0, vy: 0, vx: 0, facing: 1 }
   let floor = 0
   let coyote = 0
   let jumpBuffer = 0
+
+  function move({ dt, keys, pressed, seconds, reduced }: Frame, { ledges, u, sx }: Street) {
+    const dir = Number(keys.has('right')) - Number(keys.has('left'))
+    const platform = ledges[floor - 1]
+    if (platform) {
+      const speed =
+        floor === 3 ? 9.6 * Math.cos(seconds * 1.2) : (floor === 1 ? 9.6 : -9.6) * Math.cos(seconds * 1.6)
+      if (!reduced) hero.x += speed * dt
+      if (Math.abs(hero.x - platform.x) > platform.width / 2 + 1) floor = -1
+    }
+    coyote = floor >= 0 ? 0.1 : coyote - dt
+    jumpBuffer = pressed.has('jump') ? 0.14 : jumpBuffer - dt
+    if (jumpBuffer > 0 && coyote > 0) {
+      jumpBuffer = coyote = 0
+      hero.vy = 99
+      floor = -1
+    }
+    hero.vx = mix(hero.vx, dir * 41, Math.min(1, 15 * dt))
+    const padding = Math.max(5, (31 * u) / sx)
+    hero.x = clamp(hero.x + hero.vx * dt, padding, 100 - padding)
+    if (dir) hero.facing = dir
+    const prev = hero.y
+    hero.vy -= 185 * dt
+    hero.y += hero.vy * dt
+    if (hero.vy < 0) {
+      ledges.forEach((p, i) => {
+        if (prev >= p.y && hero.y <= p.y && Math.abs(hero.x - p.x) <= p.width / 2 + 1) {
+          hero.y = p.y
+          hero.vy = 0
+          floor = i + 1
+        }
+      })
+    }
+    if (hero.y <= 0) {
+      floor = 0
+      hero.y = hero.vy = 0
+    }
+  }
+
+  function draw({ ctx: c, sprite }: Frame, { motion, px, py, ground, u }: Street, shield = false, seat = 0) {
+    const step = Math.abs(hero.vx) > 3 && floor >= 0 && seat === 0 ? Math.sin(motion * 19) : 0
+    const hx = px(hero)
+    const hy = py(hero) - (31 + Math.abs(step) * 3) * u
+    c.save()
+    c.fillStyle = '#170e0870'
+    c.beginPath()
+    c.ellipse(hx, ground, 26 * u, 3 * u, 0, 0, 2 * Math.PI)
+    c.fill()
+    if (shield) {
+      c.fillStyle = '#f1ba194d'
+      c.strokeStyle = '#ad4217'
+      c.lineWidth = 1.6 * u
+      c.setLineDash([3 * u, 4 * u])
+      c.beginPath()
+      c.arc(hx, hy, 35 * u, 0, 2 * Math.PI)
+      c.fill()
+      c.stroke()
+    }
+    c.restore()
+    const size = (1 - 0.76 * seat) * u * 65
+    sprite('hero', hx, hy, size, size, step * 0.09 - hero.vy * 0.0013, hero.facing < 0)
+
+    return { hx, hy, size }
+  }
+
+  return { hero, move, draw }
+}
+
+export function createPlatform(): Stage {
+  const player = createRunner()
+  const { hero } = player
   let invincible = 0
   let gun = 0
   let cooldown = 0
   let wave = 0
-  let phase: 'crowd' | 'boss' | 'escape' | 'boarding' = 'crowd'
-  let phaseTime = 0
-  let nextShot = 0
-  let eye = -1
-  let caseNumber = 3
-  let linesSpoken = 0
-  let entryX = 0
-  let entryY = 0
   const enemies: Enemy[] = []
   const shots: Round[] = []
-  const folders: Folder[] = []
   const flashes: Flash[] = []
 
   function flash(where: Point, text: string, big = false) {
@@ -136,32 +223,20 @@ export function createPlatform(): Stage {
   }
 
   function spawn() {
-    if (wave < 3) {
-      wave++
-      enemies.push(
-        { kind: 'buckwheat', x: 0, y: 0, hp: 6, flash: 0 },
-        { kind: 'rice', x: 100, y: 0, hp: 6, flash: 0 },
-      )
-    } else {
-      phase = 'boss'
-      nextShot = 0.86
-      enemies.push({ kind: 'boss', x: 74, y: 53, hp: 42, flash: 0 })
-    }
-    phaseTime = 0
+    wave++
+    enemies.push(
+      { kind: 'buckwheat', x: 0, y: 0, hp: 6, flash: 0 },
+      { kind: 'rice', x: 100, y: 0, hp: 6, flash: 0 },
+    )
   }
 
   spawn()
   return (frame) => {
-    const { ctx: c, w, h, dt, seconds, keys, pressed, sprite, label, burst, penalty, reduced } = frame
-    const u = Math.min(w / 365, h / 255)
-    const ground = h * 0.86
-    const sx = w / 100
-    const sy = h / 100
-    const px = (p: Point) => p.x * sx
-    const py = (p: Point) => ground - p.y * sy
-    const distance = (a: Point, b: Point) => Math.hypot(px(a) - px(b), py(a) - py(b)) / u
-    const motion = reduced ? 0 : seconds
-    phaseTime += dt
+    const { ctx: c, w, h, dt, keys, pressed, sprite, label, burst, penalty, reduced } = frame
+    const field = street(frame, true)
+    const { u, sx, sy, px, py, distance, motion } = field
+    player.move(frame, field)
+    const firing = keys.has('fire') || pressed.has('fire')
     invincible = Math.max(0, invincible - dt)
     cooldown = Math.max(0, cooldown - dt)
     if (pressed.has('switch')) gun = (gun + 1) % guns.length
@@ -169,50 +244,6 @@ export function createPlatform(): Stage {
     if (pressed.has('two')) gun = 1
     if (pressed.has('three')) gun = 2
 
-    const ledges = [
-      { x: 22 + Math.sin(motion * 1.6) * 6, y: 19, width: 21 },
-      { x: 78 - Math.sin(motion * 1.6) * 6, y: 19, width: 21 },
-      { x: 50 + Math.sin(motion * 1.2) * 8, y: 37, width: 19 },
-    ]
-    const escaping = phase === 'escape' || phase === 'boarding'
-    const firing = keys.has('fire') || pressed.has('fire')
-    const dir = Number(keys.has('right')) - Number(keys.has('left'))
-    if (phase !== 'boarding') {
-      const platform = ledges[floor - 1]
-      if (platform) {
-        const speed =
-          floor === 3 ? 9.6 * Math.cos(seconds * 1.2) : (floor === 1 ? 9.6 : -9.6) * Math.cos(seconds * 1.6)
-        if (!reduced) hero.x += speed * dt
-        if (escaping || Math.abs(hero.x - platform.x) > platform.width / 2 + 1) floor = -1
-      }
-      coyote = floor >= 0 ? 0.1 : coyote - dt
-      jumpBuffer = pressed.has('jump') ? 0.14 : jumpBuffer - dt
-      if (jumpBuffer > 0 && coyote > 0) {
-        jumpBuffer = coyote = 0
-        hero.vy = 99
-        floor = -1
-      }
-      hero.vx = mix(hero.vx, dir * 41, Math.min(1, 15 * dt))
-      const padding = Math.max(5, (31 * u) / sx)
-      hero.x = clamp(hero.x + hero.vx * dt, padding, 100 - padding)
-      if (dir) hero.facing = dir
-      const prev = hero.y
-      hero.vy -= 185 * dt
-      hero.y += hero.vy * dt
-      if (!escaping && hero.vy < 0) {
-        ledges.forEach((p, i) => {
-          if (prev >= p.y && hero.y <= p.y && Math.abs(hero.x - p.x) <= p.width / 2 + 1) {
-            hero.y = p.y
-            hero.vy = 0
-            floor = i + 1
-          }
-        })
-      }
-      if (hero.y <= 0) {
-        floor = 0
-        hero.y = hero.vy = 0
-      }
-    }
     const chest = { x: hero.x, y: hero.y + (31 * u) / sy }
     function hurt() {
       if (invincible > 0) return
@@ -221,18 +252,13 @@ export function createPlatform(): Stage {
     }
     for (const enemy of enemies) {
       enemy.flash = Math.max(0, enemy.flash - dt)
-      if (enemy.kind === 'boss') {
-        enemy.x = 73 + 9 * Math.sin(motion * 1.8)
-        enemy.y = 54 + 5 * Math.sin(motion * 2.4)
-      } else {
-        const side = enemy.kind === 'buckwheat' ? -1 : 1
-        const edge = (24 * u) / sx
-        const goal = clamp(hero.x + (side * 45 * u) / sx, edge, 100 - edge)
-        const speed = (13 + wave * 3) * dt
-        enemy.x += clamp(goal - enemy.x, -speed, speed)
-        enemy.y = ((22 + 6 * Math.abs(Math.sin(9 * motion + side))) * u) / sy
-        if (distance(enemy, chest) < 48) hurt()
-      }
+      const side = enemy.kind === 'buckwheat' ? -1 : 1
+      const edge = (24 * u) / sx
+      const goal = clamp(hero.x + (side * 45 * u) / sx, edge, 100 - edge)
+      const speed = (13 + wave * 3) * dt
+      enemy.x += clamp(goal - enemy.x, -speed, speed)
+      enemy.y = ((22 + 6 * Math.abs(Math.sin(9 * motion + side))) * u) / sy
+      if (distance(enemy, chest) < 48) hurt()
     }
     const nearest = enemies.reduce<Enemy | undefined>(
       (best, e) => (!best || distance(chest, e) < distance(chest, best) ? e : best),
@@ -263,186 +289,64 @@ export function createPlatform(): Stage {
         if (foe !== shot.target && !splash && !spread) continue
         foe.hp -= foe === shot.target ? guns[shot.gun].damage : shot.gun === 2 ? 5 : 3
         foe.flash = 0.095
-        if (foe.hp <= 0) flash(foe, foe.kind === 'boss' ? 'ОТБОЙ!' : 'БАЦ!', true)
+        if (foe.hp <= 0) flash(foe, 'БАЦ!', true)
         else if (shot.gun !== 0) flash(foe, shot.gun === 2 ? 'БУМ!' : 'ПЫХ!')
       }
     }
     for (let i = enemies.length - 1; i >= 0; i--) {
       if (enemies[i].hp <= 0) enemies.splice(i, 1)
     }
-    if (!enemies.length && !escaping) {
+
+    if (!enemies.length) {
       shots.length = 0
-      if (phase === 'crowd') spawn()
-      else {
-        phase = 'escape'
-        phaseTime = 0
-        folders.length = 0
+      flashes.length = 0
+      if (wave === 3) {
+        player.draw(frame, field)
+        return { status: 'Гарниры закончились', progress: 1, done: true }
       }
+      spawn()
     }
 
     c.save()
-    city(frame, u, ground)
-    if (!escaping) {
-      for (const p of ledges) ledge(c, px(p), py(p), p.width * sx, u)
-    }
+    const quip = ['Рис, прикрой!', 'За гречку!', 'Гарниры, вперёд!'][wave - 1]
+    label(quip, w * 0.68, h * 0.22, u * 17, paper, 0.08)
 
-    if (phase === 'crowd') {
-      const quip = ['Рис, прикрой!', 'За гречку!', 'Гарниры, вперёд!'][wave - 1]
-      label(quip, w * 0.68, h * 0.22, u * 17, paper, 0.08)
-    }
     for (const enemy of enemies) {
-      if (enemy.kind !== 'boss') {
-        const wobble = 0.17 * Math.sin(motion * 9)
-        sprite(enemy.kind, px(enemy), py(enemy), 51 * u, 51 * u, enemy.kind === 'rice' ? -wobble : wobble)
-        if (enemy.flash) burst('!', px(enemy), py(enemy) - u * 23, 11 * u, wobble)
-        continue
-      }
-
-      const bx = px(enemy)
-      const by = py(enemy)
-      const bh = 132 * u
-      const bw = bh * 0.94
-      const talk = 'Ха-ха! Могу посадить!'
-      const speech = phaseTime % 3.15
-      if (phaseTime >= linesSpoken * 3.15) {
-        linesSpoken++
-        frame.say(talk, 'prosecutor')
-      }
-      sprite('prosecutor', w * 0.19, h * 0.28, 76 * u, 76 * u, 0.09 * Math.sin(motion * 14))
-      if (speech < 2.3) label(talk, w * 0.27, h * 0.087, 13 * u, yellow, -0.05)
-      sprite('boss', bx, by, bw, bh)
-      const barY = Math.max(6 * u, by - bh * 0.5 - 7 * u)
-      c.fillStyle = ink
-      c.fillRect(bx - 47 * u, barY, 94 * u, 8 * u)
-      c.fillStyle = enemy.flash ? yellow : red
-      c.fillRect(bx - 46 * u, barY + u, 92 * u * (enemy.hp / 42), 6 * u)
-      for (const side of [-1, 1]) {
-        const x = bx + side * 0.121 * bw
-        const y = by + 0.036 * bh
-        const direction = Math.atan2(py(chest) - y, px(chest) - x)
-        const warning = eye === side && nextShot - phaseTime < 0.25
-        c.fillStyle = warning ? yellow : paper
-        c.beginPath()
-        c.arc(x, y, bw * 0.06, 0, Math.PI * 2)
-        c.fill()
-        c.fillStyle = warning ? red : ink
-        c.beginPath()
-        c.arc(
-          x + Math.cos(direction) * bw * 0.033,
-          y + Math.sin(direction) * bw * 0.033,
-          bw * 0.026,
-          0,
-          Math.PI * 2,
-        )
-        c.fill()
-        if (eye === side && phaseTime >= nextShot) {
-          folders.push({
-            number: caseNumber++,
-            origin: { x: x / sx, y: (ground - y) / sy },
-            goal: { x: hero.x, y: hero.y + (11 * u) / sy },
-            age: 0,
-            duration: eye < 0 ? 1.16 : 0.96,
-            side,
-          })
-          nextShot += eye < 0 ? 0.83 : 1.18
-          eye *= -1
-        }
-      }
+      const wobble = 0.17 * Math.sin(motion * 9)
+      sprite(enemy.kind, px(enemy), py(enemy), 51 * u, 51 * u, enemy.kind === 'rice' ? -wobble : wobble)
+      if (enemy.flash) burst('!', px(enemy), py(enemy) - u * 23, 11 * u, wobble)
     }
-
-    // Ballistic shots only know the player's position at launch.
-    for (let i = folders.length - 1; i >= 0; i--) {
-      const f = folders[i]
-      f.age += dt
-      const t = f.age / f.duration
-      const p = {
-        x: mix(f.origin.x, f.goal.x, t),
-        y: mix(f.origin.y, f.goal.y, t) + 4 * (f.side === -1 ? 11 : 4) * t * (1 - t),
-      }
-      if (p.y < 0 || t > 1.35) {
-        folders.splice(i, 1)
-      } else if (distance(chest, p) < 25) {
-        hurt()
-        folders.splice(i, 1)
-      } else file(c, px(p), py(p), u, reduced ? 0 : 0.36 * Math.sin(10 * t) * f.side, f.number)
-    }
-
-    if (phase === 'escape' && hero.x >= 76 && hero.y < 5 && phaseTime > 0.35) {
-      phase = 'boarding'
-      phaseTime = 0
-      entryX = hero.x
-      entryY = hero.y
-    }
-    const seated = phase === 'boarding'
-    const seat = seated ? clamp(phaseTime / 0.46) : 0
-    const drive = seated ? clamp((phaseTime - 0.5) / 0.6) : 0
-    if (seated) {
-      hero.x = mix(entryX, 78, seat)
-      hero.y = mix(entryY, (22 * u) / sy, seat) + 5 * Math.sin(Math.PI * seat)
-    }
-    if (phase === 'escape' || seated) {
-      const carX = w * 0.81
-      const size = u * 137 * (1 + (reduced ? 0 : drive * drive))
-      sprite('car', carX, ground - size * 0.45 + drive ** 2 * h * 1.5, size, size)
-      if (!seated) label('Сюда!', carX, ground - size * 1.02, 14 * u, yellow, -0.1)
-      if (seat === 1) burst('ВЖУХ!', carX, ground - 85 * u, 34 * u, -0.13)
-    }
-
-    const step = Math.abs(hero.vx) > 3 && floor >= 0 && !seated ? Math.sin(motion * 19) : 0
-    const hx = px(hero)
-    const hy = py(hero) - (31 + Math.abs(step) * 3) * u
     const lock = nearest && nearest.hp > 0 && firing ? nearest : null
     if (lock) hero.facing = lock.x > hero.x ? 1 : -1
-    if (seat < 1) {
-      c.save()
-      c.fillStyle = '#170e0870'
-      c.beginPath()
-      c.ellipse(hx, ground, 26 * u, 3 * u, 0, 0, 2 * Math.PI)
-      c.fill()
-      if (invincible > 0) {
-        c.fillStyle = '#f1ba194d'
-        c.strokeStyle = '#ad4217'
-        c.lineWidth = 1.6 * u
-        c.setLineDash([3 * u, 4 * u])
-        c.beginPath()
-        c.arc(hx, hy, 35 * u, 0, 2 * Math.PI)
-        c.fill()
-        c.stroke()
-      }
-      c.restore()
-      const size = (1 - 0.76 * seat) * u * 65
-      sprite('hero', hx, hy, size, size, step * 0.09 - hero.vy * 0.0013, hero.facing < 0)
-      if (!escaping) {
-        c.save()
-        const mx = hx + 0.36 * size * hero.facing
-        const my = hy - size * 0.12
-        c.translate(mx, my)
-        c.rotate(lock ? Math.atan2(py(lock) - my, px(lock) - mx) : hero.facing < 0 ? Math.PI : 0)
-        c.scale(u, u)
-        c.fillStyle = ink
-        const length = [13, 20, 23][gun]
-        const radius = [3.5, 4.5, 6][gun]
-        c.fillRect(-3, -radius, length, 2 * radius)
-        c.fillStyle = [blue, yellow, red][gun]
-        c.fillRect(-1, -radius + 1.5, length - 7, radius * 2 - 3)
-        if (gun === 1) {
-          c.fillStyle = ink
-          c.fillRect(0, -0.7, length - 5, 1.4)
-        }
-        if (cooldown > guns[gun].interval - 0.065 && !reduced) {
-          c.fillStyle = yellow
-          c.beginPath()
-          c.moveTo(length - 2, 0)
-          c.lineTo(length + 8, -7)
-          c.lineTo(length + 6, 0)
-          c.lineTo(length + 11, 5)
-          c.closePath()
-          c.fill()
-        }
-        c.restore()
-      }
-    }
 
+    const { hx, hy, size } = player.draw(frame, field, invincible > 0)
+    c.save()
+    const mx = hx + 0.36 * size * hero.facing
+    const my = hy - size * 0.12
+    c.translate(mx, my)
+    c.rotate(lock ? Math.atan2(py(lock) - my, px(lock) - mx) : hero.facing < 0 ? Math.PI : 0)
+    c.scale(u, u)
+    c.fillStyle = ink
+    const length = [13, 20, 23][gun]
+    const radius = [3.5, 4.5, 6][gun]
+    c.fillRect(-3, -radius, length, 2 * radius)
+    c.fillStyle = [blue, yellow, red][gun]
+    c.fillRect(-1, -radius + 1.5, length - 7, radius * 2 - 3)
+    if (gun === 1) {
+      c.fillStyle = ink
+      c.fillRect(0, -0.7, length - 5, 1.4)
+    }
+    if (cooldown > guns[gun].interval - 0.065 && !reduced) {
+      c.fillStyle = yellow
+      c.beginPath()
+      c.moveTo(length - 2, 0)
+      c.lineTo(length + 8, -7)
+      c.lineTo(length + 6, 0)
+      c.lineTo(length + 11, 5)
+      c.closePath()
+      c.fill()
+    }
+    c.restore()
     for (const shot of shots) {
       const t = shot.age / shot.duration
       const angle = Math.atan2(py(shot.target) - py(shot.origin), px(shot.target) - px(shot.origin))
@@ -492,22 +396,155 @@ export function createPlatform(): Stage {
     c.restore()
 
     const hp = enemies.reduce((sum, e) => sum + Math.max(0, e.hp), 0)
-    const progress =
-      phase === 'crowd'
-        ? (12 * wave - hp) / 84
-        : phase === 'boss'
-          ? (78 - hp) / 84
-          : seated
-            ? 0.96 + 0.04 * drive
-            : 0.94
-    const status =
-      phase === 'crowd'
-        ? `Гарниры ${wave}/3. Зажми огонь`
-        : phase === 'boss'
-          ? 'Огонь! Прыгай через дела'
-          : seated
-            ? 'Поехали!'
-            : 'Беги вправо к машине'
-    return { status, progress, weapon: guns[gun].name, done: seated && phaseTime >= 1.1 }
+
+    return {
+      status: `Гарниры ${wave}/3. Зажми огонь`,
+      progress: (12 * wave - hp) / 36,
+      weapon: guns[gun].name,
+    }
+  }
+}
+
+const dodgeSeconds = 10
+const totalFolders = 9
+
+// Once a folder leaves the eye, its landing spot stays put, even if the player changes direction.
+function landingMark(c: Frame['ctx'], x: number, ground: number, half: number, t: number) {
+  c.save()
+  c.translate(x, ground)
+  c.fillStyle = '#cf271947'
+  c.fillRect(-half, -half * 0.8, half * 2, half * 0.8)
+  c.fillStyle = yellow
+  c.fillRect(-half, 0, 2 * half, 5)
+  c.fillStyle = red
+  c.fillRect(-half, 0, 2 * half * t, 5)
+  for (const sign of [-1, 1]) {
+    c.beginPath()
+    c.moveTo(sign * half, -half * 0.22)
+    c.lineTo(sign * half * 1.28, -half * 0.7)
+    c.lineTo(sign * half * 0.72, -half * 0.7)
+    c.fill()
+  }
+  c.restore()
+}
+
+export function createDodge(): Stage {
+  const player = createRunner()
+  const { hero } = player
+  const folders: Folder[] = []
+  let issued = 0
+  let dodged = 0
+  let linesSpoken = 0
+  let boarding: (Point & { start: number }) | undefined
+
+  return (frame) => {
+    const { ctx: c, w, h, seconds, sprite, label, reduced } = frame
+    const field = street(frame, false)
+    const { u, ground, sx, sy, motion, px, py } = field
+    if (!boarding) player.move(frame, field)
+    const remaining = Math.ceil(dodgeSeconds - seconds - 1e-8)
+    if (remaining > 0) {
+      const talk = 'Ха-ха! Могу посадить!'
+      if (seconds >= linesSpoken * 3.4) {
+        linesSpoken++
+        frame.say(talk, 'prosecutor')
+      }
+      sprite('prosecutor', w * 0.19, h * 0.28, 76 * u, 76 * u, 0.09 * Math.sin(motion * 14))
+      if (seconds % 3.4 < 2.3) label(talk, w * 0.27, h * 0.087, 13 * u, yellow, -0.05)
+
+      const bx = (73 + 9 * Math.sin(motion * 1.8)) * sx
+      const by = ground - (54 + 5 * Math.sin(motion * 2.4)) * sy
+      const bh = 132 * u
+      const bw = bh * 0.94
+      sprite('boss', bx, by, bw, bh)
+      const nextTime = 0.5 + issued
+      const nextEye = issued % 2 === 0 ? -1 : 1
+      for (const side of [-1, 1]) {
+        const x = bx + side * 0.121 * bw
+        const y = by + 0.036 * bh
+        const direction = Math.atan2(py(hero) - 31 * u - y, px(hero) - x)
+        const ready = issued < totalFolders && side === nextEye
+        const warning = ready && nextTime - seconds < 0.25
+        c.fillStyle = warning ? yellow : paper
+        c.beginPath()
+        c.arc(x, y, bw * 0.06, 0, Math.PI * 2)
+        c.fill()
+        c.fillStyle = warning ? red : ink
+        c.beginPath()
+        c.arc(
+          x + Math.cos(direction) * bw * 0.033,
+          y + Math.sin(direction) * bw * 0.033,
+          bw * 0.026,
+          0,
+          2 * Math.PI,
+        )
+        c.fill()
+        if (ready && seconds >= nextTime) {
+          folders.push({
+            number: 3 + issued,
+            origin: { x: x / sx, y: (ground - y) / sy },
+            landing: hero.x,
+            start: nextTime,
+            duration: side < 0 ? 1.16 : 0.96,
+          })
+          issued++
+        }
+      }
+
+      for (let i = folders.length - 1; i >= 0; i--) {
+        const f = folders[i]
+        const t = (seconds - f.start) / f.duration
+        const scale = Math.max(1.26, u)
+        const half = 18 * scale + 7 * u
+        if (t >= 1) {
+          // A low jump over the marked strip is enough. Resolve each landing just once.
+          if (Math.abs(hero.x - f.landing) * sx < half && hero.y * sy < Math.min(20 * scale, h * 0.16)) {
+            frame.penalty(1)
+          } else dodged++
+          folders.splice(i, 1)
+          continue
+        }
+        const x = mix(px(f.origin), f.landing * sx, t)
+        const y = mix(py(f.origin), ground - 10 * scale, t) - (f.number % 2 ? 44 : 16) * sy * t * (1 - t)
+        landingMark(c, f.landing * sx, ground, half, t)
+        file(c, x, y, u, reduced ? 0 : 0.36 * Math.sin(10 * t), f.number)
+      }
+      player.draw(frame, field)
+      return {
+        status: `Уклоняйся! ${remaining} с · Увернулся ${dodged}/${totalFolders}`,
+        progress: (0.94 * seconds) / dodgeSeconds,
+      }
+    }
+
+    if (!boarding && hero.x >= 76 && hero.y < 5 && seconds >= dodgeSeconds + 0.35) {
+      boarding = { x: hero.x, y: hero.y, start: seconds }
+    }
+    const elapsed = boarding ? seconds - boarding.start : 0
+    const seat = clamp(elapsed / 0.46)
+    const drive = clamp((elapsed - 0.5) / 0.6)
+    if (boarding) {
+      hero.x = mix(boarding.x, 78, seat)
+      hero.y = mix(boarding.y, (22 * u) / sy, seat) + 5 * Math.sin(Math.PI * seat)
+    }
+    const carX = w * 0.81
+    const size = u * 137 * (1 + (reduced ? 0 : drive * drive))
+    sprite('car', carX, ground - size * 0.45 + drive ** 2 * h * 1.5, size, size)
+    const copSize = Math.min(w * 0.27, h * 0.34)
+    sprite('robocop', w * 0.205, h * 0.38, copSize, copSize, -0.055)
+    label(
+      'Проезд открыт!',
+      w * 0.205,
+      h * 0.38 + copSize * 0.403,
+      Math.min(w * 0.04, h * 0.063),
+      yellow,
+      -0.055,
+    )
+    if (!boarding) label('Сюда!', carX, ground - size * 1.02, 14 * u, yellow, -0.1)
+    if (seat < 1) player.draw(frame, field, false, seat)
+    return {
+      status: `${boarding ? 'Поехали!' : 'Вправо к машине!'} Увернулся ${dodged}/${totalFolders}`,
+      progress: 0.94 + 0.06 * drive,
+      done: elapsed >= 1.1,
+    }
   }
 }

@@ -24,7 +24,7 @@ export function StartButton({ challenge, classic, onStart, onRules }: Props) {
           </>
         ) : (
           <>
-            Поймай <strong>10 троек</strong>, отбейся от майора
+            Поймай <strong>10 троек</strong>, увернись от дел
             <br /> и попробуй уехать из <strong>3 сентября.</strong>
           </>
         )}

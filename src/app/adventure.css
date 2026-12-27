@@ -266,14 +266,105 @@
   }
 }
 .metal {
-  background: url(/quest.webp) 66.67% 0 / 400% 208% no-repeat;
+  position: relative;
   width: min(37vw, 22vh, 198px);
   aspect-ratio: 1;
   filter: drop-shadow(0 0 16px #83ff7140);
 }
+.matrix-cast {
+  display: flex;
+  justify-content: center;
+  gap: 1.5vw;
+  align-items: end;
+}
+.metal::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url(/terminator.webp) 50% 100% / 125% auto;
+  clip-path: polygon(
+    10% 14%,
+    30% 2%,
+    52% 0,
+    72% 4%,
+    88% 19%,
+    92% 40%,
+    87% 51%,
+    87% 62%,
+    81% 65%,
+    75% 85%,
+    59% 98%,
+    41% 99%,
+    23% 84%,
+    19% 66%,
+    14% 62%,
+    13% 50%,
+    9% 39%
+  );
+}
+.metal::after {
+  content: '';
+  position: absolute;
+  left: 34%;
+  top: 48%;
+  width: 3%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: white;
+  box-shadow:
+    0 0 5px 3px #f31708,
+    0 0 13px 6px red;
+}
+.neo {
+  width: min(39vw, 22vh, 196px);
+  aspect-ratio: 1;
+  background: url(/neo.webp) 50% center / auto 100%;
+  clip-path: polygon(
+    38% 39%,
+    40% 9%,
+    54% 1%,
+    66% 4%,
+    65% 26%,
+    60% 38%,
+    68% 50%,
+    76% 54%,
+    76% 92%,
+    31% 99%,
+    25% 76%,
+    12% 75%,
+    8% 62%,
+    14% 49%,
+    22% 16%,
+    30% 20%,
+    37% 35%,
+    29% 45%
+  );
+  filter: contrast(1.25) sepia(0.4) hue-rotate(48deg);
+}
+.matrix-cast,
+.console.boot .metal {
+  filter: drop-shadow(2px 0 #ccffdb) drop-shadow(-2px 1px #f5fee0) drop-shadow(0 3px 12px #00bb5a7a);
+}
+.console.boot .metal {
+  width: min(65vw, 41vh, 370px);
+  rotate: 4deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .boot .metal {
+    animation: scan-head 0.75s cubic-bezier(0.1, 0.95, 0.45, 1.13) both;
+  }
+  @keyframes scan-head {
+    from {
+      transform: translateY(-120%) rotate(-16deg) scale(0.34);
+    }
+    to {
+      transform: rotate(4deg);
+    }
+  }
+}
 .console h2 {
   font:
-    700 clamp(23px, 5.7vw, 49px) / 1.08 Oswald,
+    700 clamp(19px, 5.1vw, 49px) / 1.08 Oswald,
     sans-serif;
   letter-spacing: 0;
   color: #fff;
@@ -358,15 +449,36 @@
   .console h2 {
     font-size: 23px;
   }
-  .metal {
+  .matrix-cast {
+    position: absolute;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+  }
+  .neo {
+    position: absolute;
+    top: 10%;
+    right: 3%;
+    width: min(18vw, 27vh);
+  }
+  .metal,
+  .console.boot .metal {
     position: absolute;
     top: 12%;
-    left: 5.5%;
+    left: 3%;
     width: 19vw;
-    max-width: 35vh;
+    max-width: 29vh;
+  }
+  .console.boot {
+    padding-left: 19%;
+  }
+  .console.boot .metal {
+    top: 50%;
+    translate: 0 -50%;
   }
   .console strong {
-    font-size: 14px;
+    max-width: 60%;
+    font-size: 13px;
   }
   .codes {
     gap: 12px;
@@ -377,6 +489,7 @@
     aspect-ratio: 1.35;
   }
 }
+.paused .boot .metal,
 .paused .matrix,
 .paused .digits i,
 .paused .last-page .last-sheet,

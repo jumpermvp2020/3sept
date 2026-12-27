@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { scientists } from '@/lib/story'
 import { CircleHelp, House, Play, RotateCcw, X } from 'lucide-react'
 
 type Props = {
@@ -47,10 +48,15 @@ export function RulesDialog({ rules, classic, onClose, onRules, onHome, onRestar
             ) : (
               <ol>
                 <li>Собери 10 троек. За промах, ошибку в коде, удар или аварию - секунда штрафа.</li>
-                <li>В зелёном экране ищи 3 в двоичной записи. Два крайних разряда справа дают 2 и 1.</li>
+                <li>Расшифруй тройку. В парке нажми на Сейлор Мун, чтобы спасти листок из пасти.</li>
                 <li>
-                  Удерживай огонь (F), цель выбирается сама. Меняй оружие (Q или 1, 2, 3), прыгай (↑) и беги
-                  вправо к машине.
+                  Нажимай на телепузиков, чтобы растоптать их. На следующей полосе поставь лайк каждому
+                  учёному.
+                </li>
+                <li>Против Гречки и Риса удерживай огонь (F). Меняй оружие кнопкой Q или 1, 2, 3.</li>
+                <li>
+                  Когда появится майор, 10 секунд уворачивайся от дел. Беги (← →), прыгай (↑), затем садись в
+                  машину справа.
                 </li>
                 <li>
                   На дороге рули стрелками ← и →, газуй (↑) и тормози (↓). На телефоне жми кнопки под игрой.
@@ -71,7 +77,21 @@ export function RulesDialog({ rules, classic, onClose, onRules, onHome, onRestar
               <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">
                 CC BY 3.0
               </a>
-              . Для коллажа изменены кадрирование и цвет, добавлены эффекты.
+              . Для коллажа изменены кадрирование и цвет, добавлены эффекты. Портреты учёных из Wikimedia
+              Commons -{' '}
+              {scientists.map(({ file, name }, i) => (
+                <span key={file}>
+                  {i > 0 ? ', ' : ''}
+                  <a
+                    href={'https://commons.wikimedia.org/wiki/File:' + file}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {name}
+                  </a>
+                </span>
+              ))}
+              .
             </p>
             <button className="primary" onClick={onClose}>
               Понятно

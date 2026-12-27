@@ -2,13 +2,20 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUp, Crosshair, Repeat2 } from 'lucide-react'
 import { brushes, loadArt, type Key, type Say, type Stage, type StageState } from '@/lib/arcade'
 import { createJump, createPursuit } from '@/lib/scenes'
-import { createPlatform } from '@/lib/platform'
+import { scientists } from '@/lib/story'
+import { createPlatform, createDodge } from '@/lib/platform'
 import { createRace } from '@/lib/race'
 
-type Part = 'jump1' | 'jump2' | 'jump3' | 'pursuit' | 'platform' | 'race'
+type Part = 'jump1' | 'jump2' | 'jump3' | 'pursuit' | 'platform' | 'dodge' | 'race'
 let art: ReturnType<typeof loadArt> | undefined
+let portraits: HTMLImageElement[]
 function preloadArcade() {
   art ??= loadArt()
+  portraits ??= scientists.map(({ id }) => {
+    const image = new Image()
+    image.src = '/science-' + id + '.webp'
+    return image
+  })
   return art
 }
 
@@ -18,14 +25,39 @@ export function useArtwork(phase: string, classic: boolean) {
   const [attempt, retry] = useState(0)
   useLayoutEffect(() => {
     if (classic) return
-    const { quest, traffic, september } = preloadArcade()
-    if (phase === 'leaves' || phase === 'more' || phase === 'final') return
-    const images =
-      phase === 'race'
-        ? [quest, traffic]
-        : phase === 'platform' || phase === 'pursuit'
-          ? [quest, september]
-          : [quest]
+    const imagesByName = preloadArcade()
+    const {
+      quest,
+      traffic,
+      september,
+      doc,
+      marty,
+      debate,
+      shock,
+      cameos,
+      park,
+      neo,
+      terminator,
+      tinky,
+      dipsy,
+      laa,
+      po,
+    } = imagesByName
+    if (phase === 'leaves' || phase === 'final') return
+    const needed: Record<string, HTMLImageElement[]> = {
+      matrix: [terminator, neo],
+      jump1: [quest, doc, marty, cameos],
+      jump2: [quest, debate, cameos],
+      jump3: [quest, shock, cameos],
+      more: [park],
+      pursuit: [quest, september],
+      stomp: [quest, tinky, dipsy, laa, po],
+      science: portraits,
+      platform: [quest, september],
+      dodge: [quest, september, cameos],
+      race: [quest, traffic],
+    }
+    const images = needed[phase]
     function check() {
       setStatus(
         images.some((i) => i.complete && !i.naturalWidth)
@@ -56,6 +88,7 @@ const make: Record<Part, () => Stage> = {
   jump2: () => createJump(2),
   jump3: () => createJump(3),
   platform: createPlatform,
+  dodge: createDodge,
   race: createRace,
   pursuit: createPursuit,
 }
@@ -64,6 +97,8 @@ const shortcuts: Record<string, Key> = {
   ArrowLeft: 'left',
   KeyD: 'right',
   ArrowRight: 'right',
+}
+const weapons: Record<string, Key> = {
   KeyF: 'fire',
   KeyX: 'fire',
   KeyQ: 'switch',
@@ -86,7 +121,7 @@ export function Arcade({ part, paused, say, penalty, complete }: Props) {
   const [state, setState] = useState<StageState>({ progress: 0, status: '' })
   const callbacks = useRef({ say, penalty, complete })
   const input = useRef({ keys: new Set<Key>(), pressed: new Set<Key>() })
-  const game = part === 'race' || part === 'platform'
+  const game = part === 'race' || part === 'platform' || part === 'dodge'
   const racing = part === 'race'
   useLayoutEffect(() => {
     callbacks.current = { say, penalty, complete }
@@ -102,6 +137,7 @@ export function Arcade({ part, paused, say, penalty, complete }: Props) {
     const { keys, pressed } = input.current
     const bind: Record<string, Key> = {
       ...shortcuts,
+      ...(part === 'platform' ? weapons : {}),
       ArrowUp: racing ? 'gas' : 'jump',
       KeyW: racing ? 'gas' : 'jump',
       Space: racing ? 'gas' : 'jump',
@@ -238,6 +274,8 @@ export function Arcade({ part, paused, say, penalty, complete }: Props) {
                 {control('brake', 'Тормоз', '↓')}
                 {control('gas', 'Газ', '↑')}
               </>
+            ) : part === 'dodge' ? (
+              control('jump', 'Прыжок', '↑', <ArrowUp />)
             ) : (
               <>
                 {control('switch', state.weapon || 'Степлер', 'Q', <Repeat2 />)}

@@ -4,7 +4,8 @@ import type { Say, Voice } from './arcade'
 const tone: Record<Voice, number> = {
   metal: 0.62,
   driver: 1.05,
-  inventor: 1.23,
+  inventor: 0.88,
+  moon: 1.25,
   berry: 1.7,
   singer: 0.82,
   prosecutor: 0.71,
@@ -39,7 +40,7 @@ export function useDialogue(
       cancel()
       const clip = new SpeechSynthesisUtterance(text)
       own.current = clip
-      clip.voice = voices[role === 'inventor' || role === 'berry' ? voices.length - 1 : 0]
+      clip.voice = voices[role === 'moon' || role === 'berry' ? voices.length - 1 : 0]
       clip.lang = 'ru-RU'
       clip.pitch = tone[role]
       clip.rate = 1.18

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Clock3, Timer, Zap } from 'lucide-react'
 import { Hazards } from './Hazards'
+import { Park, Broadcast, Science } from './Story'
 import { Matrix } from './Matrix'
 import { Arcade, useArtwork } from './Arcade'
 import { createHazards } from '@/lib/hazards'
@@ -25,16 +26,19 @@ const parts = [
   'jump2',
   'pursuit',
   'jump3',
+  'stomp',
+  'science',
   'platform',
+  'dodge',
   'race',
   'final',
 ] as const
 type Part = (typeof parts)[number]
 const nextAt: Partial<Record<Part, number>> = { leaves: 3, matrix: 4, more: 7, pursuit: 9 }
 const trips: Partial<Record<Part, string>> = {
-  jump1: 'Первый прыжок. Сентябрь, приём!',
-  jump2: 'Второй прыжок. На этот раз точно в октябрь.',
-  jump3: 'Третий прыжок. Машину проще вернуть в салон.',
+  jump1: 'Вместо октября на табло юрский период.',
+  jump2: 'Из пасти динозавра прямо в костёр.',
+  jump3: 'Третий прыжок. По всем каналам опять третье!',
 }
 
 export function CalendarField({ opening, paused, challenge, onCatch, sound, classic }: Props) {
@@ -52,16 +56,17 @@ export function CalendarField({ opening, paused, challenge, onCatch, sound, clas
   const collected = useRef(new Set<number>())
   const streak = useRef({ last: 0, count: 0, slowUntil: 0 })
   const hazards = useRef<ReturnType<typeof createHazards> | null>(null)
-  const caught = collected.current.size
+  const [caught, setCaught] = useState(0)
   const { status, reload } = useArtwork(part, classic)
   const blocked = paused || status !== 'ready'
   const talk = useDialogue(sound.enabled, blocked, sound.audio)
-  const playing = part === 'leaves' || part === 'more'
-  const arcade = part === 'race' || part === 'platform'
+  const playing = part === 'leaves'
+  const arcade = part === 'race' || part === 'platform' || part === 'dodge'
+  const story = part === 'more' || part === 'science' || part === 'stomp'
 
   useLayoutEffect(() => {
     if (!playing) return
-    hazards.current = createHazards(field.current!, opening + (part === 'more' ? 2 : 0), setHeadline)
+    hazards.current = createHazards(field.current!, opening, setHeadline)
     return () => {
       hazards.current = null
     }
@@ -93,8 +98,7 @@ export function CalendarField({ opening, paused, challenge, onCatch, sound, clas
   function advance() {
     if (paused) return
     const next = parts[index + 1]
-    if (next === 'more') setSheets([4, 5, 6])
-    else if (next === 'pursuit') setSheets([7, 8])
+    if (next === 'pursuit') setSheets([7, 8])
     partStart.current = elapsed.current + performance.now() - since.current
     setHits([])
     setSlow(false)
@@ -123,8 +127,9 @@ export function CalendarField({ opening, paused, challenge, onCatch, sound, clas
     const ms = elapsed.current + performance.now() - since.current
     collected.current.add(id)
     const count = collected.current.size
+    setCaught(count)
     if (count < TOTAL && !classic && count === nextAt[part]) advance()
-    else if (count < TOTAL) {
+    else if (count < TOTAL && part !== 'more') {
       pop(id, false, button)
       const combo = streak.current
       combo.count = ms - combo.last < SERIES_GAP ? combo.count + 1 : 1
@@ -136,6 +141,7 @@ export function CalendarField({ opening, paused, challenge, onCatch, sound, clas
       }
       setSheets((prev) => prev.map((item) => (item === id ? (classic ? count + 2 : TOTAL) : item)))
     }
+    if (part === 'more' && count < 7) pop(id, false, button)
     onCatch(id, Math.max(1, Math.floor((ms + penalty.current) / 10)), count, penalty.current / 1000)
   }
   const script = { paused, say: talk, penalty: (n: number) => miss(undefined, n), complete: advance }
@@ -207,6 +213,12 @@ export function CalendarField({ opening, paused, challenge, onCatch, sound, clas
         </div>
       ) : part === 'matrix' ? (
         <Matrix opening={opening} paused={paused} say={talk} win={() => collect(3)} miss={() => miss()} />
+      ) : part === 'more' ? (
+        <Park {...script} leaf={leaf} caught={caught} />
+      ) : part === 'stomp' ? (
+        <Broadcast {...script} />
+      ) : part === 'science' ? (
+        <Science {...script} />
       ) : part === 'final' ? (
         <div className="last-page">
           <strong>И снова...</strong>
@@ -226,7 +238,7 @@ export function CalendarField({ opening, paused, challenge, onCatch, sound, clas
           {hit.miss ? '+1 сек!' : '+1'}
         </span>
       ))}
-      {!arcade && part !== 'matrix' && (
+      {!arcade && !story && part !== 'matrix' && (
         <div className="hint">
           <span className={slow ? 'boost' : ''} aria-live="polite">
             {slow ? (

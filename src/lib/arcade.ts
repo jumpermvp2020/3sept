@@ -1,4 +1,4 @@
-export type Voice = 'metal' | 'singer' | 'berry' | 'driver' | 'inventor' | 'prosecutor'
+export type Voice = 'metal' | 'singer' | 'berry' | 'driver' | 'inventor' | 'prosecutor' | 'moon'
 export type Say = (line: string, voice: Voice) => void
 export type Key = 'left' | 'right' | 'switch' | 'fire' | 'jump' | 'gas' | 'brake' | 'one' | 'two' | 'three'
 export type StageState = { progress: number; status: string; weapon?: string; done?: boolean }
@@ -33,7 +33,11 @@ const tiles = {
   hero: ['quest', 17, 12, 398, 440], torch: ['quest', 479, 0, 382, 452],
   boss: ['quest', 1331, 0, 440, 449],
   car: ['quest', 1, 466, 440, 403], rear: ['quest', 444, 542, 442, 329],
-  inventor: ['quest', 899, 431, 425, 456], driver: ['quest', 1333, 451, 441, 436],
+  inventor: ['doc', 9, 59, 386, 436], driver: ['marty', 0, 15, 210, 269],
+  debateDoc: ['debate', 220, 40, 210, 230], debateMarty: ['debate', 16, 15, 250, 255],
+  shockDoc: ['shock', 0, 22, 286, 288], shockMarty: ['shock', 306, 32, 158, 278],
+  pikachu: ['cameos', 137, 850, 202, 193], goku: ['cameos', 88, 96, 254, 343],
+  alien: ['cameos', 311, 41, 315, 314], robocop: ['cameos', 100, 430, 190, 191],
   prosecutor: ['september', 462, 0, 370, 447],
   fire: ['september', 10, 439, 403, 448], rowan: ['september', 427, 440, 437, 445],
   buckwheat: ['september', 865, 474, 459, 397], rice: ['september', 1325, 475, 449, 395],
@@ -43,7 +47,23 @@ const tiles = {
   tree: ['traffic', 1003, 443, 192, 444], house: ['traffic', 1329, 468, 429, 397],
 } as const
 export type Sprite = keyof typeof tiles
-const files = ['quest', 'traffic', 'september'] as const
+const files = [
+  'quest',
+  'september',
+  'cameos',
+  'doc',
+  'marty',
+  'debate',
+  'shock',
+  'neo',
+  'terminator',
+  'park',
+  'tinky',
+  'dipsy',
+  'laa',
+  'po',
+  'traffic',
+] as const
 export type Art = Record<(typeof files)[number], HTMLImageElement>
 export function loadArt() {
   return Object.fromEntries(
@@ -68,19 +88,49 @@ const contours: Partial<Record<Sprite,number[]>> = {
   house:[0,25,15,12,24,13,25,0,84,1,85,10,99,15,97,98,73,97,57,100,1,97],
 }
 
+// Source-space paths follow the silhouettes in the supplied photographs and poster.
+// Keep these separate from the percentage-based road cutouts.
+// prettier-ignore
+const clippings: Partial<Record<Sprite, number[]>> = {
+  inventor:[13,360,22,314,48,254,94,196,136,185,121,93,133,91,157,184,180,176,163,120,176,84,205,65,263,72,299,116,280,166,251,193,262,202,311,227,386,313,391,365,370,438,360,459,330,471,296,459,279,487,184,482,126,494,53,469,70,370,27,380],
+  driver:[7,223,8,186,23,148,46,135,35,111,44,93,67,75,75,47,89,50,98,28,137,22,166,47,151,114,179,137,193,183,208,274,166,280,111,275,25,281,33,244],
+  debateDoc:[224,171,236,132,266,117,279,93,283,69,313,44,353,51,378,87,362,141,390,164,427,267,258,269,240,242,239,203],
+  debateMarty:[19,267,36,177,77,144,111,130,118,81,137,36,176,20,202,27,213,48,244,53,237,73,216,79,221,101,210,107,209,129,183,134,206,148,227,197,263,267,115,264],
+  shockDoc:[0,205,40,171,88,163,80,103,94,68,149,28,183,32,238,75,222,143,193,157,245,176,273,221,284,276,267,308,0,310],
+  shockMarty:[317,308,314,279,324,242,312,225,344,192,325,150,310,130,315,64,336,44,375,38,421,77,424,122,411,143,431,164,463,176,464,283,444,308],
+  pikachu:[139,979,156,974,162,944,174,924,193,896,188,936,208,929,231,914,273,897,243,949,278,960,287,943,268,896,335,862,328,901,314,909,324,938,299,951,297,971,302,1032,287,1033,269,1017,243,1033,231,1029,205,1037,203,1020,173,1009,148,1029,140,1022,156,994],
+  goku:[95,256,113,226,146,247,132,192,162,214,149,177,182,198,193,159,207,186,244,143,241,176,281,146,267,189,297,167,272,217,307,205,265,265,307,270,337,350,310,372,280,357,275,370,303,404,281,435,128,435,167,398,208,375,197,358,160,383,126,381,113,354,119,339,136,329,162,343,168,309,145,280,119,302],
+  alien:[313,153,329,135,369,168,329,110,338,95,391,145,408,123,399,79,429,51,473,46,536,60,590,99,624,166,613,204,594,248,565,247,539,207,535,253,520,296,446,319,432,344,421,286,401,268,373,257,351,275,340,250,369,209,325,184],
+  robocop:[103,572,119,537,148,522,173,521,167,456,177,438,204,433,225,442,234,461,228,503,225,517,264,515,285,537,272,547,238,571,211,595,207,607,146,619,126,593,105,588],
+}
+
 export function brushes(ctx: CanvasRenderingContext2D, art: Art) {
   const sprite: Frame['sprite'] = (id, x, y, w, h, angle = 0, flip = false) => {
     const [name, sx, sy, sw, sh] = tiles[id]
     const img = art[name]
     if (!img.complete || !img.naturalWidth || w <= 0 || h <= 0) return
-    const ratio = img.naturalWidth / 1774
+    const paperCut = clippings[id]
+    const ratio = paperCut ? 1 : img.naturalWidth / 1774
     const scale = Math.min(w / sw, h / sh)
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(angle)
     if (flip) ctx.scale(-1, 1)
     const cut = contours[id]
-    if (cut) {
+    if (paperCut) {
+      ctx.beginPath()
+      for (let i = 0; i < paperCut.length; i += 2)
+        ctx.lineTo((paperCut[i] - sx - sw / 2) * scale, (paperCut[i + 1] - sy - sh / 2) * scale)
+      ctx.closePath()
+      ctx.lineJoin = 'round'
+      ctx.strokeStyle = '#181515'
+      ctx.lineWidth = Math.max(5, scale * 19)
+      ctx.stroke()
+      ctx.strokeStyle = '#fff1ce'
+      ctx.lineWidth = Math.max(3, scale * 14)
+      ctx.stroke()
+      ctx.clip()
+    } else if (cut) {
       ctx.beginPath()
       for (let i = 0; i < cut.length; i += 2)
         ctx.lineTo((cut[i] / 100 - 0.5) * sw * scale, (cut[i + 1] / 100 - 0.5) * sh * scale)

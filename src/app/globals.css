@@ -1,6 +1,7 @@
 @import "./collage.css";
 @import "./hazards.css";
 @import "./adventure.css";
+@import "./story.css";
 @font-face {
   font-family: Oswald; font-weight: 200 700; font-display: swap;
   src: url(/fonts/oswald-latin-wght-normal.woff2);
