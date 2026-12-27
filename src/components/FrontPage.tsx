@@ -9,7 +9,7 @@ export function FrontPage() {
         <div className="cutout">
           <div className="portrait">
             <Image
-              src="/shufutinsky-03-09-2021.png"
+              src="/shufutinsky-03-09-2021.webp"
               alt="Михаил Шуфутинский 3 сентября 2021 года"
               width={738}
               height={1024}
