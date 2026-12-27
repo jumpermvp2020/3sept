@@ -1,3 +1,5 @@
+import Image from 'next/image'
+
 const cast = [
   ['major', 'Товарищ майор', 'Документики!'],
   ['prosecutor', 'Прокурор', 'Протестую!'],
@@ -12,6 +14,25 @@ const cast = [
   ['rex', 'Тираннозавр', 'Кусь!'],
   ['toad', 'Жаба-мутант', 'Пиу-пиу!'],
 ]
+
+function Cutout({ id }: { id: string }) {
+  const heads = id === 'star' || id === 'rex' || id === 'toad'
+  return (
+    <span className={heads ? 'sprite heads' : 'sprite'} aria-hidden>
+      <Image
+        src={heads ? '/invaders.webp' : '/september.webp'}
+        alt=""
+        width={heads ? 1020 : 1152}
+        height={heads ? 340 : 576}
+        loading="eager"
+        draggable={false}
+        onLoad={(e) => {
+          e.currentTarget.closest('button')!.dataset.ready = 'true'
+        }}
+      />
+    </span>
+  )
+}
 
 export function Hazards({ onMiss }: { onMiss: (button: HTMLElement) => void }) {
   return (
@@ -38,6 +59,7 @@ export function Hazards({ onMiss }: { onMiss: (button: HTMLElement) => void }) {
           onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
           onClick={(e) => onMiss(e.currentTarget)}
         >
+          <Cutout id={id} />
           {caption && <i aria-hidden>{caption}</i>}
         </button>
       ))}

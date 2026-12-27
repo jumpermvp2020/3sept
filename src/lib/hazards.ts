@@ -3,7 +3,17 @@ type Target = Position & { sheet: HTMLButtonElement; radius: number }
 type Effect = 'gust' | 'bite' | 'zap' | 'seized' | 'jam' | 'heat' | 'fetch'
 
 export const scenes = ['patrol', 'rowan', 'dog', 'sumo', 'boxing', 'chase', 'laser'] as const
+const actors = {
+  patrol: ['major', 'prosecutor'],
+  rowan: ['rowan', 'fire', 'fire2'],
+  dog: ['dog'],
+  sumo: ['sumo'],
+  boxing: ['buckwheat', 'rice'],
+  chase: ['star', 'rex'],
+  laser: ['toad'],
+}
 const headlines = {
+  quiet: 'Пока тихо. Лови тройки!',
   patrol: 'Товарищ майор проверяет даты',
   rowan: 'Костры горят. Рябина отстреливается!',
   dog: 'Хватай тройку прямо из пасти!',
@@ -74,9 +84,11 @@ export function createHazards(field: HTMLElement, opening: number, announce: (s:
     const turn = Math.floor(ms / duration)
     const t = ms % duration
     const p = t / duration
-    const scene = scenes[(opening + turn) % scenes.length]
+    const planned = scenes[(opening + turn) % scenes.length]
+    // Never activate a hazard or charge a miss until its actual image is decoded.
+    const scene = actors[planned].every((id) => cast[id].dataset.ready) ? planned : 'quiet'
     const still = reduced.matches
-    if (cycle !== turn) {
+    if (cycle !== turn || stage.dataset.scene !== scene) {
       cycle = turn
       stage.dataset.scene = scene
       announce(headlines[scene])

@@ -22,15 +22,30 @@
   font-size: calc(var(--size) * .16);
 }
 .hazards [data-enemy] {
-  border-radius: 50%;
+  pointer-events: none;
   aspect-ratio: 1;
-  background: url(/invaders.webp) no-repeat;
   filter: drop-shadow(3px 4px 0 #20160490);
 }
 .hazards button[hidden] { display: none }
-.hazards [data-enemy=star] { background-size: 330% 100% }
-.hazards [data-enemy=rex] { background-size: 302% 100%; background-position: 47.5% 50% }
-.hazards [data-enemy=toad] { background-size: 293% 100%; background-position: right center }
+.sprite {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sprite img {
+  position: absolute;
+  left: var(--sx, 0);
+  top: var(--sy, 0);
+  width: var(--tile-width, 400%);
+  height: 200%;
+  max-width: none;
+}
+.heads { border-radius: 50% }
+.heads img { height: 100% }
+[data-enemy=star] { --tile-width: 330% }
+[data-enemy=rex] { --tile-width: 302%; --sx: -96% }
+[data-enemy=toad] { --tile-width: 293%; --sx: -193% }
 .hazards i, .sheet[aria-disabled=true]::after {
   position: absolute;
   left: 50%;
@@ -106,13 +121,6 @@
   .sheet[data-hit=gust] .paper { rotate: 0deg }
 }
 
-/* Each cutout uses one quarter of the sheet and has its own pointer area. */
-.hazards [data-enemy]:not([data-enemy=star],[data-enemy=rex],[data-enemy=toad]) {
-  background-image: url(/september.webp);
-  background-size: var(--tile-width, 400%) 200%;
-  border-radius: 0;
-  pointer-events: none;
-}
 /* Leave transparent regions passable when a sheet is behind a moving cutout. */
 .hazards [data-enemy]::before {
   content: "";
@@ -127,30 +135,30 @@
 }
 [data-enemy=prosecutor] {
   --tile-width: 430%;
+  --sx: -107.6%;
   --shape: polygon(12% 8%,37% 4%,46% 15%,69% 9%,67% 37%,92% 68%,73% 70%,76% 89%,35% 90%,52% 70%,46% 46%,20% 41%);
 }
 [data-enemy=dog] {
+  --sx: -198%;
   --shape: polygon(4% 68%,24% 47%,17% 32%,30% 44%,52% 41%,66% 28%,96% 35%,89% 51%,97% 67%,57% 68%,32% 60%,9% 80%);
 }
 [data-enemy=sumo] {
+  --sx: -300%;
   --shape: polygon(5% 38%,32% 16%,46% 4%,63% 19%,79% 35%,83% 61%,97% 80%,95% 98%,4% 97%,7% 73%,19% 58%);
 }
 [data-enemy^=fire] {
   --tile-width: 420%;
+  --sy: -100%;
   --shape: polygon(14% 66%,50% 7%,89% 56%,76% 79%,89% 92%,16% 93%,26% 77%);
 }
 [data-enemy=buckwheat], [data-enemy=rice] {
+  --sy: -100%;
   --shape: polygon(8% 36%,49% 11%,89% 37%,96% 56%,79% 66%,76% 86%,23% 88%,7% 65%);
 }
-.hazards [data-enemy=major] { background-position: 0 0 }
-.hazards [data-enemy=prosecutor] { background-position: 32.6% 0 }
-.hazards [data-enemy=dog] { background-position: 66% 0; }
+[data-enemy=rowan] { --sx: -96%; --sy: -100% }
+[data-enemy=buckwheat] { --sx: -198% }
+[data-enemy=rice] { --sx: -300% }
 .hazards [data-enemy=dog] i { bottom: 18%; left: 25% }
-.hazards [data-enemy=sumo] { background-position: 100% 0 }
-.hazards [data-enemy^=fire] { background-position: 0 100% }
-.hazards [data-enemy=rowan] { background-position: 32% 100% }
-.hazards [data-enemy=buckwheat] { background-position: 66% 100% }
-.hazards [data-enemy=rice] { background-position: 100% 100% }
 .hazards [data-enemy=rice] i { color: white; background: #13538b; transform: translateX(-50%) rotate(6deg) }
 .hazards [data-enemy=buckwheat] i { color: white; background: var(--red) }
 .hazards [data-verdict=yes] i { font-size: 0; border: 0; background: none }
