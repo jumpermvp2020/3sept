@@ -33,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ru">
       <head>
+        <link rel="preload" href="/invaders.webp" as="image" />
         {/* Яндекс.Метрика */}
         <Script
           id="yandex-metrika"

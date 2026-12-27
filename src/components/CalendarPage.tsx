@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { Hazards } from './Hazards'
+import { createHazards } from '@/lib/hazards'
 import { Clock3, Timer, Zap } from 'lucide-react'
 import { formatTime, SERIES_GAP, SLOW_MOTION, TOTAL } from '@/lib/round'
 
@@ -13,7 +15,9 @@ const lanes = [0, 1, 2]
 export function CalendarField({ paused, challenge, onCatch }: Props) {
   const [sheets, setSheets] = useState(lanes)
   const [slow, setSlow] = useState(false)
-  const [hits, setHits] = useState<{ id: number; x: number; y: number }[]>([])
+  const [hits, setHits] = useState<{ id: number; x: number; y: number; miss: boolean }[]>([])
+  const hazards = useRef<ReturnType<typeof createHazards> | null>(null)
+  const penalty = useRef(0)
   const timer = useRef<HTMLTimeElement>(null)
   const field = useRef<HTMLDivElement>(null)
   const elapsed = useRef(0)
@@ -25,11 +29,14 @@ export function CalendarField({ paused, challenge, onCatch }: Props) {
   // Count only active time, including the interval between the last frame and a hit.
   useLayoutEffect(() => {
     if (paused) return
+    hazards.current ??= createHazards(field.current!)
     since.current = performance.now()
     let frame: number
     const update = () => {
       const ms = elapsed.current + performance.now() - since.current
-      if (timer.current) timer.current.textContent = formatTime(Math.floor(ms / 10))
+      hazards.current!(ms, collected.current.size, ms < streak.current.slowUntil)
+      if (timer.current)
+        timer.current.textContent = formatTime(Math.floor((ms + penalty.current) / 10))
       if (streak.current.slowUntil && ms >= streak.current.slowUntil) {
         streak.current.slowUntil = 0
         setSlow(false)
@@ -43,20 +50,30 @@ export function CalendarField({ paused, challenge, onCatch }: Props) {
     }
   }, [paused])
 
-  useLayoutEffect(() => {
-    for (const animation of field.current?.getAnimations?.({ subtree: true }) ?? []) {
-      if ('animationName' in animation && animation.animationName === 'fly') {
-        animation.playbackRate = slow ? 0.35 : 1
-      }
+  function pop(button: HTMLElement, id: number, miss: boolean) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const rect = button.getBoundingClientRect()
+    const hit = {
+      id,
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+      miss,
     }
-  }, [slow, sheets])
+    setHits((prev) => [...prev, hit])
+  }
+
+  function miss(button: HTMLElement) {
+    if (paused) return
+    penalty.current += 1000
+    streak.current.count = 0
+    pop(button, -penalty.current, true)
+  }
 
   function collect(id: number, button: HTMLButtonElement) {
-    if (paused || collected.current.has(id)) return
+    if (paused || collected.current.has(id) || button.getAttribute('aria-disabled') === 'true')
+      return
     const ms = elapsed.current + performance.now() - since.current
-    const rect = button.getBoundingClientRect()
-    const hit = { id, x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
-    setHits((prev) => [...prev, hit])
+    pop(button, id, false)
     collected.current.add(id)
     const count = collected.current.size
     const combo = streak.current
@@ -69,7 +86,7 @@ export function CalendarField({ paused, challenge, onCatch }: Props) {
     }
     const next = count + lanes.length - 1
     setSheets((prev) => prev.map((sheet) => (sheet === id ? next : sheet)))
-    onCatch(id, Math.max(1, Math.floor(ms / 10)), count)
+    onCatch(id, Math.max(1, Math.floor((ms + penalty.current) / 10)), count)
   }
 
   return (
@@ -118,16 +135,17 @@ export function CalendarField({ paused, challenge, onCatch }: Props) {
               </div>
             ),
         )}
+        <Hazards onMiss={miss} />
       </div>
       {hits.map((hit) => (
         <span
           key={hit.id}
           aria-hidden
-          className="pop"
+          className={hit.miss ? 'pop miss' : 'pop'}
           style={{ left: hit.x, top: hit.y }}
           onAnimationEnd={() => setHits((prev) => prev.filter((item) => item.id !== hit.id))}
         >
-          +1
+          {hit.miss ? '+1 сек!' : '+1'}
         </span>
       ))}
       <div className="hint">
@@ -139,9 +157,9 @@ export function CalendarField({ paused, challenge, onCatch }: Props) {
           ) : caught === TOTAL - 1 ? (
             'Последний листок. Ставим на тройку?'
           ) : caught >= TOTAL / 2 ? (
-            'Четвёртое сентября пока не обнаружено'
+            'Четвёртого не будет! Лови только тройки.'
           ) : (
-            'Поймай три подряд, чтобы замедлить листки'
+            'За голову или четвёрку +1 секунда!'
           )}
         </span>
         {challenge && (

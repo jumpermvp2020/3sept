@@ -36,9 +36,16 @@ export function RulesDialog({ rules, onClose, onRules, onHome, onRestart }: Prop
         {rules ? (
           <>
             <ol>
-              <li>Нажимай на летящие листки. Поймай все 10 как можно быстрее.</li>
-              <li>Поймай три подряд с интервалом до 1,2 секунды. Листки замедлятся на 2 секунды.</li>
-              <li>Отправь другу ссылку с результатом. Увидим, кто быстрее!</li>
+              <li>Поймай 10 троек на время. За голову или четвёрку - секунда штрафа.</li>
+              <li>Певец сдувает листки, а тираннозавр их кусает.</li>
+              <li>
+                Видишь прицел? Лови листок до выстрела жабы. После укуса или выстрела он на секунду
+                недоступен.
+              </li>
+              <li>
+                Поймай три подряд с интервалом до 1,2 секунды. Листки замедлятся на 2 секунды.
+              </li>
+              <li>В конце вызови друга на поединок.</li>
             </ol>
             <p className="keys">Tab выбирает листок, Enter ловит, Esc ставит игру на паузу.</p>
             <p className="source">
@@ -50,7 +57,11 @@ export function RulesDialog({ rules, onClose, onRules, onHome, onRestart }: Prop
                 Кадр от 3 сентября 2021 года
               </a>{' '}
               - оператор канала Дениса Клявера,{' '}
-              <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">
+              <a
+                href="https://creativecommons.org/licenses/by/3.0/"
+                target="_blank"
+                rel="noreferrer"
+              >
                 CC BY 3.0
               </a>
               . Для коллажа изменены кадрирование и цвет, добавлены эффекты.
