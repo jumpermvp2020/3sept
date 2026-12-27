@@ -1,3 +1,12 @@
+@import "./collage.css";
+@font-face {
+  font-family: Oswald; font-weight: 200 700; font-display: swap;
+  src: url(/fonts/oswald-latin-wght-normal.woff2);
+}
+@font-face {
+  font-family: Oswald; font-weight: 200 700; font-display: swap;
+  src: url(/fonts/oswald-cyrillic-wght-normal.woff2); unicode-range: U+0400-04ff;
+}
 @font-face {
   font-family: Golos; font-weight: 400 900; font-display: swap;
   src: url(/fonts/golos-text-latin-wght-normal.woff2);
@@ -24,19 +33,19 @@
 }
 
 :root {
-  --ink: #291e18;
-  --muted: #746252;
-  --red: #cd331d;
+  --ink: #1a1916;
+  --muted: #534d40;
+  --red: #d42414;
   --edge: #932211;
-  --cream: #fbf3df;
-  --line: #48260938;
+  --cream: #f5efdb;
+  --line: #221e1566;
   --serif: Source, Georgia, serif;
 }
 * { box-sizing: border-box }
 body {
   margin: 0;
   color: var(--ink);
-  background: radial-gradient(ellipse at 50% 40%, #fff9e9, transparent 80%), var(--cream);
+  background: var(--cream);
   font: 500 16px/1.4 Golos, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -46,7 +55,7 @@ body::after {
   inset: 0;
   z-index: 5;
   pointer-events: none;
-  opacity: .09;
+  opacity: .17;
   mix-blend-mode: multiply;
   background: url("data:image/svg+xml,%3Csvg viewBox='0 0 175 175' width='175' height='175' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.69' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
@@ -74,7 +83,7 @@ svg { width: 1.32em; height: 1.32em }
 .site {
   min-height: 100vh;
   min-height: 100svh;
-  width: min(86%, 1320px);
+  width: min(87%, 1340px);
   margin: auto;
   display: grid;
   grid-template-rows: auto 1fr auto;
@@ -85,9 +94,26 @@ svg { width: 1.32em; height: 1.32em }
   align-items: center;
 }
 .masthead, .bottom { justify-content: space-between }
-.masthead { padding: clamp(20px, 3.5vh, 52px) 0 12px }
-.brand { gap: 12px; font: 850 clamp(27px, 2.25vw, 36px)/1 var(--serif); letter-spacing: -.043em; white-space: nowrap }
-.brand img { width: 1.47em; height: auto }
+.masthead { flex-wrap: wrap; padding: clamp(13px, 2.5svh, 28px) 0 0 }
+.brand { gap: 12px; font: italic 860 clamp(30px, 3vw, 47px)/1 var(--serif); letter-spacing: -.05em; white-space: nowrap }
+.star { display: block; width: 1em; height: 1em; background: var(--red); clip-path: polygon(50% 0,62% 36%,100% 37%,70% 60%,80% 98%,50% 75%,18% 98%,30% 60%,0 37%,38% 36%) }
+.edition {
+  border-top: 4px solid;
+  border-bottom: 1px solid;
+  flex-basis: 100%;
+  margin-top: clamp(11px, 2svh, 23px);
+  padding: 6px 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: .085em;
+}
+.edition strong { text-align: center; font-weight: 850 }
+.edition span:last-child { text-align: right }
+.source { font-size: 12px; color: var(--muted); text-align: left; margin: -9px 0 20px }
+.source a { color: var(--ink) }
 nav { gap: 30px }
 .text-button { gap: .55em; min-height: 44px; white-space: nowrap }
 .text-button svg { stroke-width: 2.1 }
@@ -95,7 +121,7 @@ nav { gap: 30px }
   border-radius: 50%;
   width: 46px;
   height: 46px;
-  border: 1.5px solid #43281260;
+  border: 2px solid var(--ink);
 }
 .icon svg { width: 22px; height: 22px }
 .share { position: relative }
@@ -115,58 +141,59 @@ nav { gap: 30px }
   display: grid;
   grid-template-columns: 51% 49%;
   align-items: center;
-  padding: clamp(12px, 2.5vh, 54px) 0 clamp(18px, 4vh, 85px);
+  padding: clamp(12px, 2vh, 54px) 0 clamp(18px, 3vh, 85px);
 }
-.art { width: 104%; margin-left: -1%; }
-.art img { width: 100%; height: auto; max-height: min(68svh, 82svh - 132px); object-fit: contain; margin: auto; user-select: none }
 .intro { position: relative; z-index: 1 }
+.urgent {
+  display: inline-block;
+  background: var(--ink);
+  color: white;
+  padding: .36em .78em;
+  transform: rotate(-3deg);
+  text-transform: uppercase;
+  letter-spacing: .065em;
+  font-size: clamp(12px, 1.06vw, 17px);
+  font-weight: 770;
+  margin-bottom: 1.45em;
+}
 h1 {
-  font: 860 clamp(48px, min(6.93vw, 12.3svh), 107px)/.97 var(--serif);
-  letter-spacing: -.049em;
-  word-spacing: .048em;
+  font: 700 clamp(47px, min(8.05vw, 12.7svh), 124px)/.97 Oswald, Impact, sans-serif;
+  letter-spacing: -.013em;
   white-space: nowrap;
-  margin-left: -.035em;
+  text-transform: uppercase;
+  margin-left: -.025em;
 }
 h1 em {
   display: inline-block;
-  position: relative;
   color: var(--red);
-  font-size: 1.115em;
-  font-weight: 820;
-  letter-spacing: -.044em;
+  font-size: 1.23em;
+  font-style: normal;
+  letter-spacing: -.015em;
 }
-.underline {
-  position: absolute;
-  left: 1%;
-  width: 95%;
-  height: .2em;
-  top: 110%;
-  transform: rotate(-1deg);
-}
-.intro p { margin-top: clamp(40px, min(4.5vw, 8vh), 70px); color: #554535; font-size: clamp(18px, 1.53vw, 24px); line-height: 1.46; font-weight: 450; letter-spacing: -.017em }
-.intro p strong { font-weight: 670; color: var(--ink) }
-.actions { gap: clamp(22px, 2.5vw, 40px); margin-top: clamp(27px, 4.65vh, 49px); font-size: clamp(16px, 1.32vw, 20px) }
+.intro p { margin-top: clamp(23px, min(2.85vw, 4vh), 48px); font-size: clamp(17px, 1.39vw, 22px); line-height: 1.38; font-weight: 460; letter-spacing: -.02em }
+.intro p strong { font-weight: 740 }
+.actions { gap: clamp(22px, 2.5vw, 40px); margin-top: clamp(23px, 3.75vh, 48px); font-size: clamp(16px, 1.32vw, 20px) }
+.actions .text-button { text-decoration: underline; text-underline-offset: .22em }
 .primary {
-  gap: .64em;
-  color: #fffaeb;
-  font-weight: 670;
-  font-size: clamp(18px, 1.47vw, 23px);
-  letter-spacing: -.01em;
-  border-radius: 99px;
-  padding: .98em 1.88em;
-  background: var(--red);
-  box-shadow: 0 4px 0 var(--edge), 0 10px 17px #9e291324;
+  gap: .58em;
+  color: var(--ink);
+  font: 700 clamp(20px, 1.7vw, 26px)/1.25 Oswald, Impact, sans-serif;
+  text-transform: uppercase;
+  padding: .66em 1.28em .73em;
+  background: #ffcf17;
+  border: 2px solid var(--ink);
+  box-shadow: 5px 5px var(--ink);
   white-space: nowrap;
 }
-.primary:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--edge) }
-.primary svg { width: 1.12em; height: 1.12em; stroke-width: 2.5 }
+.primary:active { transform: translate(4px, 4px); box-shadow: 1px 1px var(--ink) }
+.primary svg { width: .9em; height: .9em; stroke-width: 3 }
 .challenge { gap: 7px; margin-top: 14px; color: var(--edge); font-size: clamp(15px, 1.25vw, 19px) }
-.finish p { margin-top: 1.3em }
+.finish p { margin-top: 1.6em }
 .result { display: block; font-size: clamp(36px, 3.6vw, 60px); line-height: 1.25; font-weight: 700; letter-spacing: -.04em; font-variant-numeric: tabular-nums }
 
 .bottom {
-  border-top: 1px solid var(--line);
-  padding: clamp(14px, 2.9svh, 40px) 0 clamp(16px, 3.4svh, 52px);
+  border-top: 4px double var(--ink);
+  padding: clamp(12px, 2.2svh, 32px) 0 clamp(15px, 2.8svh, 40px);
 }
 .player { gap: 20px }
 .song { gap: 15px; text-align: left }
@@ -200,7 +227,7 @@ h1 em {
 .wave i { width: 2px; border-radius: 2px; background: currentColor }
 .wave .played { color: var(--red) }
 .record { gap: 13px }
-.record svg { width: 32px; height: 32px; stroke-width: 1.75; color: #a65a13; fill: #ffcc63 }
+.record svg { width: 32px; height: 32px; stroke-width: 1.75; color: var(--ink); fill: #ffcf17 }
 .record b { font-variant-numeric: tabular-nums }
 .frog { width: 58px; height: 58px; border-radius: 100%; overflow: hidden; border: 1px solid var(--line) }
 .frog[aria-pressed=true] { background: #ffdd82; border-color: #dc963d }
@@ -209,7 +236,7 @@ dialog {
   background: var(--cream);
   color: var(--ink);
   border: 1px solid var(--line);
-  border-radius: 26px;
+  border-radius: 0;
   width: min(91vw, 460px);
   box-shadow: 0 20px 90px #220c0a42;
   padding: 0;
@@ -225,7 +252,7 @@ h2 { font: 810 38px/1 var(--serif); letter-spacing: -.045em }
 .pause-actions { display: grid; gap: 8px; margin: 30px auto 0; width: fit-content }
 .pause-actions .primary { margin-bottom: 12px }
 @media (hover: hover) {
-  .primary:hover { background: #dc3c24; box-shadow: 0 4px 0 var(--edge), 0 10px 21px #9e291337 }
+  .primary:hover:not(:active) { background: #ffde52; transform: translate(-1px, -1px); box-shadow: 6px 6px var(--ink) }
   .text-button:hover, .song:hover { color: var(--red) }
   .icon:hover, .song:hover .mini-play { border-color: var(--ink); background: #eddcb8 }
   .frog:hover { transform: rotate(-8deg) }
@@ -304,9 +331,10 @@ h2 { font: 810 38px/1 var(--serif); letter-spacing: -.045em }
 .paper::after { right: 22% }
 .paused .sheet, .sheet:active, .sheet:focus-visible { animation-play-state: paused }
 .sheet:focus-visible .paper, .sheet:hover .paper { scale: 1.06 }
-.hint { justify-content: center; gap: 20px; padding: clamp(14px, 3.8vh, 44px) 0; text-align: center; font-size: clamp(14px, 1.35vw, 19px); color: var(--muted) }
+.hint { min-height: 5em; justify-content: center; gap: 20px; padding: clamp(14px, 3.8vh, 44px) 0; text-align: center; font-size: clamp(14px, 1.35vw, 19px); color: var(--muted) }
 .hint span { gap: 5px; justify-content: center }
-.boost { color: var(--red); font-weight: 670 }
+.boost { color: var(--red); font-weight: 740 }
+.in-game .masthead { border-bottom: 4px double; padding-bottom: 12px }
 @media (orientation: portrait) {
   .field { grid-template-columns: auto; grid-template-rows: repeat(3,1fr) }
   .lane-1 { grid-area: 2/1 }
@@ -315,7 +343,7 @@ h2 { font: 810 38px/1 var(--serif); letter-spacing: -.045em }
 }
 @media (max-width: 1050px) {
   .site { width: 90% }
-  .primary { padding: .9em 1.42em }
+  .primary { padding-inline: 1.1em }
   .actions { gap: 19px }
   .wave i:nth-child(n+30) { display: none }
 }
@@ -325,9 +353,11 @@ h2 { font: 810 38px/1 var(--serif); letter-spacing: -.045em }
   .actions { font-size: 14px; gap: 14px }
 }
 @media (max-aspect-ratio: 4/5) and (orientation: portrait), (max-width: 599px) and (orientation: portrait) {
-  .masthead { padding: max(16px, 2.5svh) 0 5px }
-  .brand { font-size: clamp(23px, 6.15vw, 33px); gap: 8px }
-  nav { gap: 10px }
+  .masthead { padding: 9px 0 0 }
+  .edition { border-top-width: 3px; font-size: clamp(9px, 2.3vw, 13px); padding: 4px 0; margin-top: 6px }
+  .urgent { display: none }
+  .brand { font-size: clamp(18px, 5.45vw, 35px); gap: 5px }
+  nav { gap: 3px }
   nav .text-button { width: 42px; height: 42px }
   nav .text-button span { display: none }
   .icon { width: 42px; height: 42px }
@@ -339,16 +369,16 @@ h2 { font: 810 38px/1 var(--serif); letter-spacing: -.045em }
     padding: clamp(13px, 2.6vh, 30px) 0 clamp(24px, 4.6vh, 46px);
   }
   .art { width: 100%; margin: 0; order: -1 }
-  .art img { width: min(77vw, 36svh, 530px); max-height: none }
+  .collage { width: min(100%, 38svh, 545px) }
   .intro { text-align: center }
-  h1 { font-size: min(13.2vw, 8.2svh, 99px); line-height: .96 }
-  .intro p { margin-top: .98em; font-size: clamp(16px, 4.2vw, 21px); line-height: 1.32 }
-  .intro:not(.finish) p { margin-top: max(1.8em, 3.8svh) }
+  h1 { font-size: min(16vw, 8.55svh, 98px); line-height: .96 }
+  .intro p { margin-top: .98em; font-size: clamp(13px, 4vw, 21px); line-height: 1.32 }
+  .intro:not(.finish) p { margin-top: 1.22em }
   .actions { justify-content: center; margin-top: clamp(18px, 3vh, 32px); gap: clamp(16px, 5vw, 28px); font-size: clamp(15px, 3vw, 18px) }
-  .actions .primary { font-size: clamp(17px, 3.2vw, 21px); gap: .5em; padding: .91em 1.45em }
+  .actions .primary { font-size: clamp(17px, 4.6vw, 23px); gap: .5em; padding: .76em 1.1em }
   .actions .text-button { gap: 6px }
   .challenge { justify-content: center; font-size: 14px; gap: 4px }
-  .poster:has(.challenge) .art img, .poster:has(.finish) .art img { width: min(68vw, 28svh, 370px) }
+  .poster:has(.challenge) .collage, .poster:has(.finish) .collage { width: min(85vw, 33svh, 435px) }
   .bottom { padding: clamp(15px, 2.45svh, 22px) 0 max(18px, env(safe-area-inset-bottom)) }
   .song { gap: 9px }
   .wave { display: none }
@@ -372,14 +402,21 @@ h2 { font: 810 38px/1 var(--serif); letter-spacing: -.045em }
 }
 @media (min-width: 460px) and (max-aspect-ratio: 4/5) and (max-height: 880px) {
   .poster { gap: 14px; padding: 13px 0 24px }
-  .art img { width: 34svh }
+  .collage { width: 35svh }
 }
 @media (max-width: 599px) and (max-height: 760px) and (orientation: portrait) {
-  .poster { padding: 12px 0 23px; gap: 14px }
-  .art img { width: min(73vw, 100svh - 470px); min-width: 152px }
-  .poster:has(.challenge) .art img, .poster:has(.finish) .art img { width: min(65vw, 100svh - 509px) }
-  .bottom { padding: 14px 0 }
+  .poster { padding: 12px 0 22px; gap: 14px }
+  .collage { width: min(85vw, 36svh, 100svh - 433px); min-width: 152px }
+  .poster:has(.challenge) .collage, .poster:has(.finish) .collage { width: min(80vw, 100svh - 481px) }
+  .bottom { padding: 11px 0 }
   .actions { margin-top: 17px }
+}
+@media (min-width: 420px) and (max-width: 599px) and (max-height: 880px) and (orientation: portrait) {
+  .intro p { font-size: 16px }
+  .actions .primary { font-size: 18px }
+  .actions { margin-top: 15px }
+  .challenge { margin-top: 8px }
+  .poster { gap: 12px; padding: 11px 0 19px }
 }
 @media (max-width: 370px) {
   .actions { font-size: 14px; gap: 13px }
@@ -388,6 +425,7 @@ h2 { font: 810 38px/1 var(--serif); letter-spacing: -.045em }
   .vinyl { width: 34px }
   .record small { font-size: 10px }
   .meter i { width: 8px }
+  nav .text-button { width: 37px }
   .challenge { flex-wrap: wrap }
   .song { gap: 6px }
 }
@@ -395,10 +433,12 @@ h2 { font: 810 38px/1 var(--serif); letter-spacing: -.045em }
   .masthead { padding: 8px 0 4px }
   .brand { font-size: 21px; gap: 6px }
   .icon { width: 37px; height: 37px }
-  .art img { max-height: max(160px, 100svh - 147px) }
+  .collage { width: min(100%, max(175px, 100svh - 137px)) }
+  .edition { display: none }
+  .urgent { display: none }
   .poster { padding: 6px 0 15px; grid-template-columns: 56% auto }
   h1 { font-size: min(7vw, 11.3vh) }
-  .intro p { font-size: 16px; margin-top: 24px; line-height: 1.2 }
+  .intro p { font-size: min(15px, 2.25vw); margin-top: 17px; line-height: 1.2 }
   .actions { gap: 14px; margin-top: 17px; font-size: 14px }
   .actions .primary { font-size: 16px; padding: .75em 1.1em }
   .bottom { padding: 9px 0 }
@@ -410,27 +450,29 @@ h2 { font: 810 38px/1 var(--serif); letter-spacing: -.045em }
   .hint { font-size: 13px; padding: 10px 0 }
 }
 @media (orientation: portrait) and (max-height: 630px) {
-  .poster:has(.challenge) .art img, .poster:has(.finish) .art img { min-width: 94px }
+  .poster:has(.challenge) .collage, .poster:has(.finish) .collage { min-width: 94px }
   .finish p { font-size: 14px }
-  .art img { min-width: 124px }
+  .brand { font-size: 5.35vw }
+  .collage { min-width: 124px }
   .challenge { margin-top: 7px }
 }
 @media (orientation: landscape) and (max-height: 440px) {
   .masthead { padding: 2px 0 }
+  .brand { font-size: min(21px, 3.5vw) }
   .bottom { padding: 5px 0 }
   .wave { display: none }
   .player { gap: 10px }
   .frog { width: 39px; height: 39px }
   .frog img { width: 44px; height: auto }
   .poster { padding: 2px 0 8px }
-  .intro p, .actions { font-size: 14px }
+  .intro p, .actions { font-size: min(14px, 2.3vw) }
   .finish p, .challenge { margin-top: 6px }
   .challenge { font-size: 13px; gap: 4px }
   .result { font-size: 26px }
   .actions { margin-top: 11px }
   .actions .primary { font-size: 15px; padding: .7em 1em }
   .finish h1 { font-size: 9.5vh }
-  .hint { padding: 5px 0 }
+  .hint { min-height: 0; padding: 5px 0 }
 }
 @media (prefers-reduced-motion: reduce) {
   .fall, .pop, .hint span:first-child { display: none }

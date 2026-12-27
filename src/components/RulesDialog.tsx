@@ -41,6 +41,20 @@ export function RulesDialog({ rules, onClose, onRules, onHome, onRestart }: Prop
               <li>Отправь другу ссылку с результатом. Увидим, кто быстрее!</li>
             </ol>
             <p className="keys">Tab выбирает листок, Enter ловит, Esc ставит игру на паузу.</p>
+            <p className="source">
+              <a
+                href="https://commons.wikimedia.org/wiki/File:Михаил_Шуфутинский_(03-09-2021)_(cropped).png"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Кадр от 3 сентября 2021 года
+              </a>{' '}
+              - оператор канала Дениса Клявера,{' '}
+              <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">
+                CC BY 3.0
+              </a>
+              . Для коллажа изменены кадрирование и цвет, добавлены эффекты.
+            </p>
             <button className="primary" onClick={onClose}>
               Понятно
             </button>

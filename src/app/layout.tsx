@@ -2,13 +2,13 @@ import type { Metadata, Viewport } from 'next'
 import Script from 'next/script'
 import './globals.css'
 
-const title = '3 сентября - Я календарь переверну!'
+const title = '3 сентября - Четвёртого не будет!'
 const description =
   'Поймай 10 листков календаря на скорость и вызови друга на поединок. Игра по мотивам песни Михаила Шуфутинского.'
 const url = 'https://3sept.ru'
-const preview = '/preview.jpg'
+const preview = '/gazette.jpg'
 
-export const viewport: Viewport = { themeColor: '#fbf3df' }
+export const viewport: Viewport = { themeColor: '#f5efdb' }
 
 export const metadata: Metadata = {
   metadataBase: new URL(url),

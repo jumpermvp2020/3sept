@@ -6,8 +6,8 @@ export function ShareButton({ time }: { time?: number }) {
   const [status, setStatus] = useState<'ready' | 'copied' | 'manual'>('ready')
   const url = 'https://3sept.ru/' + (time ? '?t=' + time : '')
   const text = time
-    ? `Моё время в игре "3 сентября" - ${formatTime(time)}. Сможешь быстрее?`
-    : 'Снова 3 сентября! За сколько ты поймаешь 10 листков календаря?'
+    ? `10 листков за ${formatTime(time)}. Всё равно 3 сентября! Сможешь быстрее?`
+    : 'Четвёртого не будет! За сколько ты поймаешь 10 листков календаря?'
 
   useEffect(() => {
     if (status !== 'copied') return

@@ -18,12 +18,12 @@ export function VictoryScreen({ time, challenge, record, onStart }: Props) {
         ))}
       </div>
       <h1>
-        И снова
+        Завтра
         <br />
-        <em>3 сентября!</em>
+        <em>снова 3-е!</em>
       </h1>
       <div role="status">
-        <p>Все 10 листков пойманы{record ? '. Новый рекорд!' : '!'}</p>
+        <p>Все 10 листков твои{record ? '. Новый рекорд!' : '!'}</p>
         <strong className="result">{formatTime(time)}</strong>
         {challenge && (
           <div className="challenge" data-challenge>

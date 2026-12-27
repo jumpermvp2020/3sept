@@ -1,6 +1,6 @@
 'use client'
 
-import Image from 'next/image'
+import { FrontPage } from './FrontPage'
 import { House, Pause, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { challengeTime, preference, readTime, TOTAL } from '@/lib/round'
@@ -111,8 +111,8 @@ export default function Game() {
       <audio ref={sound.audio} onEnded={sound.stop} preload="none" />
       <header className="masthead">
         <div className="brand">
-          <Image src="/date.svg" alt="" width={46} height={50} priority />
-          <span>3 сентября</span>
+          <span className="star" aria-hidden />
+          <span>Шуфутинская правда</span>
         </div>
         <nav aria-label="Управление">
           {playing ? (
@@ -142,6 +142,13 @@ export default function Game() {
             {sound.enabled ? <Volume2 /> : <VolumeX />}
           </button>
         </nav>
+        {!playing && (
+          <div className="edition">
+            <span>Выпуск № 3</span>
+            <strong>3 сентября</strong>
+            <span>Цена 3 коп.</span>
+          </div>
+        )}
       </header>
       {playing ? (
         <CalendarField key={round} paused={!!dialog} challenge={challenge} onCatch={onCatch} />
@@ -153,15 +160,7 @@ export default function Game() {
             ) : (
               <StartButton onStart={start} onRules={() => setDialog('rules')} challenge={challenge} />
             )}
-            <div className="art">
-              <Image
-                src="/poster.webp"
-                alt="Михаил Шуфутинский с отрывным календарём"
-                width={1254}
-                height={1254}
-                priority
-              />
-            </div>
+            <FrontPage />
           </div>
           <BottomPanel sound={sound} best={best} finished={finished} />
         </>

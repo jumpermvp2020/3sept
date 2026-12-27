@@ -1,11 +1,11 @@
 {
-  "name": "3 сентября - Я календарь переверну!",
+  "name": "3 сентября - Четвёртого не будет!",
   "short_name": "3 сентября",
   "description": "Поймай 10 листков календаря на скорость и вызови друга на поединок.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fbf3df",
-  "theme_color": "#fbf3df",
+  "background_color": "#f5efdb",
+  "theme_color": "#f5efdb",
   "icons": [{ "src": "/date.svg", "sizes": "any", "type": "image/svg+xml" }],
   "categories": ["games", "entertainment"],
   "lang": "ru"

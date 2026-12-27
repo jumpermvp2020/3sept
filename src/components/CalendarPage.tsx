@@ -136,6 +136,10 @@ export function CalendarField({ paused, challenge, onCatch }: Props) {
             <>
               <Zap fill="currentColor" /> Три подряд! Листки замедлились
             </>
+          ) : caught === TOTAL - 1 ? (
+            'Последний листок. Ставим на тройку?'
+          ) : caught >= TOTAL / 2 ? (
+            'Четвёртое сентября пока не обнаружено'
           ) : (
             'Поймай три подряд, чтобы замедлить листки'
           )}
