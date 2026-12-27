@@ -1,51 +1,70 @@
-import { Button } from '@/components/ui/button'
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog'
-import { HelpCircle } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { CircleHelp, House, Play, RotateCcw, X } from 'lucide-react'
 
-export const RulesDialog = () => {
-    return (
-        <Dialog>
-            <DialogTrigger asChild>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    className="bg-white/90 backdrop-blur-sm hover:bg-white"
-                >
-                    <HelpCircle className="w-4 h-4 mr-2" />
-                    Правила
-                </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle>Правила игры</DialogTitle>
-                    <DialogDescription>
-                        Нужно поймать все 10 страниц календаря!
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4">
-                    <div>
-                        <h4 className="font-semibold mb-2">Как играть:</h4>
-                        <ul className="space-y-1 text-sm text-gray-600">
-                            <li>• Кликай на летающие листки календаря</li>
-                            <li>• При клике проигрывается песня &quot;3 сентября&quot;</li>
-                            <li>• Собери все 10 страниц для победы быстрее друзей!</li>
-                        </ul>
-                    </div>
-                    <div className="bg-yellow-50 p-3 rounded-lg">
-                        <p className="text-sm text-yellow-800">
-                            💡 Совет: Листки летают по разным траекториям,
-                            будь внимателен!
-                        </p>
-                    </div>
-                </div>
-            </DialogContent>
-        </Dialog>
-    )
+type Props = {
+  rules: boolean
+  onClose: () => void
+  onRules: () => void
+  onHome: () => void
+  onRestart: () => void
+}
+
+export function RulesDialog({ rules, onClose, onRules, onHome, onRestart }: Props) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="dialog-title"
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div className="dialog-in">
+        <button className="icon close" onClick={onClose} aria-label="Закрыть">
+          <X />
+        </button>
+        <h2 id="dialog-title">{rules ? 'Как играть' : 'Пауза'}</h2>
+        {rules ? (
+          <>
+            <ol>
+              <li>Нажимай на летящие листки. Поймай все 10 как можно быстрее.</li>
+              <li>Поймай три подряд с интервалом до 1,2 секунды. Листки замедлятся на 2 секунды.</li>
+              <li>Отправь другу ссылку с результатом. Увидим, кто быстрее!</li>
+            </ol>
+            <p className="keys">Tab выбирает листок, Enter ловит, Esc ставит игру на паузу.</p>
+            <button className="primary" onClick={onClose}>
+              Понятно
+            </button>
+          </>
+        ) : (
+          <div className="pause-actions">
+            <button className="primary" data-action="resume" onClick={onClose}>
+              <Play fill="currentColor" />
+              Продолжить
+            </button>
+            <button className="text-button" data-action="restart" onClick={onRestart}>
+              <RotateCcw />
+              Начать заново
+            </button>
+            <button className="text-button" data-action="rules" onClick={onRules}>
+              <CircleHelp />
+              Как играть
+            </button>
+            <button className="text-button" onClick={onHome}>
+              <House />В меню
+            </button>
+          </div>
+        )}
+      </div>
+    </dialog>
+  )
 }

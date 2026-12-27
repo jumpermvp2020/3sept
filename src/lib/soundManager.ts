@@ -1,91 +1,70 @@
-import { Howl } from 'howler'
+import { useEffect, useRef, useState } from 'react'
+import { preference } from './round'
 
-// Создаем синглтон SoundManager
-let soundManagerInstance: SoundManager | null = null
+export type Track = 'mus' | 'final'
 
-class SoundManager {
-    private musicSound: Howl | null = null
-    private frogSound: Howl | null = null
-    private isMusicPlaying = false
-    private isFrogPlaying = false
+export function useSoundManager() {
+  const audio = useRef<HTMLAudioElement>(null)
+  const [enabled, setEnabled] = useState(true)
+  const [playing, setPlaying] = useState<Track | null>(null)
+  const [failed, setFailed] = useState(false)
+  const attempt = useRef(0)
+  const resumeTrack = useRef<Track | null>(null)
 
-    constructor() {
-        this.initSounds()
+  useEffect(() => {
+    setEnabled(preference('sound') !== 'off')
+  }, [])
+
+  function stop() {
+    attempt.current++
+    setFailed(false)
+    resumeTrack.current = null
+    audio.current?.pause()
+    setPlaying(null)
+  }
+
+  function play(track: Track, loop: boolean, rewind = false) {
+    const node = audio.current
+    if (!node) return
+    const current = ++attempt.current
+    const file = '/' + track + '.mp3'
+    if (node.getAttribute('src') !== file) node.src = file
+    else if (rewind) node.currentTime = 0
+    node.loop = loop
+    node.volume = 0.7
+    setFailed(false)
+    setPlaying(track)
+    node.play().catch((error) => {
+      if (error.name === 'AbortError' || current !== attempt.current) return
+      setPlaying(null)
+      setFailed(true)
+    })
+  }
+
+  function toggleSound() {
+    if (enabled) stop()
+    preference('sound', enabled ? 'off' : 'on')
+    setEnabled(!enabled)
+  }
+
+  function toggleTrack(track: Track, loop: boolean) {
+    if (!enabled) toggleSound()
+    if (playing === track) stop()
+    else play(track, loop)
+  }
+
+  function pause() {
+    if (!audio.current?.paused) {
+      resumeTrack.current = playing
+      audio.current?.pause()
+      setPlaying(null)
     }
+  }
 
-    private initSounds() {
-        this.musicSound = new Howl({
-            src: ['/mus.mp3'],
-            volume: 0.7,
-            onend: () => {
-                this.isMusicPlaying = false
-            },
-            onstop: () => {
-                this.isMusicPlaying = false
-            }
-        })
+  function resume() {
+    if (enabled && resumeTrack.current) play(resumeTrack.current, true)
+    resumeTrack.current = null
+  }
 
-        this.frogSound = new Howl({
-            src: ['/final.mp3'],
-            volume: 0.8,
-            loop: true,
-            onstop: () => {
-                this.isFrogPlaying = false
-            }
-        })
-    }
-
-    playMusic() {
-        // Останавливаем лягушку если играет
-        if (this.isFrogPlaying) {
-            this.stopFrogSound()
-        }
-
-        if (this.musicSound && !this.isMusicPlaying) {
-            this.musicSound.play()
-            this.isMusicPlaying = true
-        }
-    }
-
-    playFrogSound() {
-        // Останавливаем музыку если играет
-        if (this.isMusicPlaying) {
-            this.stopMusic()
-        }
-
-        if (this.frogSound && !this.isFrogPlaying) {
-            this.frogSound.play()
-            this.isFrogPlaying = true
-        }
-    }
-
-    stopMusic() {
-        if (this.musicSound) {
-            this.musicSound.stop()
-            this.isMusicPlaying = false
-        }
-    }
-
-    stopFrogSound() {
-        if (this.frogSound) {
-            this.frogSound.stop()
-            this.isFrogPlaying = false
-        }
-    }
-
-    reset() {
-        this.stopMusic()
-        this.stopFrogSound()
-        this.isMusicPlaying = false
-        this.isFrogPlaying = false
-    }
-}
-
-export const useSoundManager = () => {
-    // Создаем синглтон только один раз
-    if (!soundManagerInstance) {
-        soundManagerInstance = new SoundManager()
-    }
-
-    return soundManagerInstance
+  return { audio, enabled, playing, failed, play, stop, toggleSound, toggleTrack, pause, resume }
 }

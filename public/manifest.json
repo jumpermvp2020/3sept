@@ -1,27 +1,12 @@
 {
-    "name": "3 сентября - Игра по мотивам песни Шафутинского",
-    "short_name": "3 сентября",
-    "description": "Переверни календарь вместе с Шафутинским, по мему я календарь переверну и снова 3 сентября",
-    "start_url": "/",
-    "display": "standalone",
-    "background_color": "#ffffff",
-    "theme_color": "#3b82f6",
-    "icons": [
-        {
-            "src": "/favicon.ico",
-            "sizes": "32x32",
-            "type": "image/x-icon"
-        },
-        {
-            "src": "/out.png",
-            "sizes": "1200x630",
-            "type": "image/png"
-        }
-    ],
-    "categories": [
-        "games",
-        "entertainment"
-    ],
-    "lang": "ru",
-    "dir": "ltr"
+  "name": "3 сентября - Я календарь переверну!",
+  "short_name": "3 сентября",
+  "description": "Поймай 10 листков календаря на скорость и вызови друга на поединок.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbf3df",
+  "theme_color": "#fbf3df",
+  "icons": [{ "src": "/date.svg", "sizes": "any", "type": "image/svg+xml" }],
+  "categories": ["games", "entertainment"],
+  "lang": "ru"
 }

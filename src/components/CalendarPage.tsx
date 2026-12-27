@@ -1,178 +1,152 @@
-import { motion } from 'framer-motion'
-import Image from 'next/image'
-import { useGameStore } from '@/lib/store'
-import { useSoundManager } from '@/lib/soundManager'
-import { useEffect, useState, useCallback, useMemo } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { Clock3, Timer, Zap } from 'lucide-react'
+import { formatTime, SERIES_GAP, SLOW_MOTION, TOTAL } from '@/lib/round'
 
-interface CalendarPageProps {
-    id: number
-    onCollect: () => void
-    speed: number
-    delay: number
+type Props = {
+  paused: boolean
+  challenge: number | null
+  onCatch: (id: number, ticks: number, caught: number) => void
 }
 
-export const CalendarPage = ({ id, onCollect, speed, delay }: CalendarPageProps) => {
-    const soundManager = useSoundManager()
-    const { incrementClickedPages } = useGameStore()
-    const [windowSize, setWindowSize] = useState({ width: 1200, height: 800 })
+const lanes = [0, 1, 2]
 
-    // Отслеживаем размер окна для адаптивности с дебаунсом
-    useEffect(() => {
-        const updateSize = () => {
-            setWindowSize({
-                width: window.innerWidth,
-                height: window.innerHeight
-            })
-        }
+export function CalendarField({ paused, challenge, onCatch }: Props) {
+  const [sheets, setSheets] = useState(lanes)
+  const [slow, setSlow] = useState(false)
+  const [hits, setHits] = useState<{ id: number; x: number; y: number }[]>([])
+  const timer = useRef<HTMLTimeElement>(null)
+  const field = useRef<HTMLDivElement>(null)
+  const elapsed = useRef(0)
+  const since = useRef(0)
+  const collected = useRef(new Set<number>())
+  const streak = useRef({ last: 0, count: 0, slowUntil: 0 })
+  const caught = collected.current.size
 
-        updateSize()
+  // Count only active time, including the interval between the last frame and a hit.
+  useLayoutEffect(() => {
+    if (paused) return
+    since.current = performance.now()
+    let frame: number
+    const update = () => {
+      const ms = elapsed.current + performance.now() - since.current
+      if (timer.current) timer.current.textContent = formatTime(Math.floor(ms / 10))
+      if (streak.current.slowUntil && ms >= streak.current.slowUntil) {
+        streak.current.slowUntil = 0
+        setSlow(false)
+      }
+      frame = requestAnimationFrame(update)
+    }
+    update()
+    return () => {
+      elapsed.current += performance.now() - since.current
+      cancelAnimationFrame(frame)
+    }
+  }, [paused])
 
-        let timeoutId: NodeJS.Timeout
-        const debouncedUpdateSize = () => {
-            clearTimeout(timeoutId)
-            timeoutId = setTimeout(updateSize, 100)
-        }
+  useLayoutEffect(() => {
+    for (const animation of field.current?.getAnimations?.({ subtree: true }) ?? []) {
+      if ('animationName' in animation && animation.animationName === 'fly') {
+        animation.playbackRate = slow ? 0.35 : 1
+      }
+    }
+  }, [slow, sheets])
 
-        window.addEventListener('resize', debouncedUpdateSize)
-        return () => {
-            window.removeEventListener('resize', debouncedUpdateSize)
-            clearTimeout(timeoutId)
-        }
-    }, [])
+  function collect(id: number, button: HTMLButtonElement) {
+    if (paused || collected.current.has(id)) return
+    const ms = elapsed.current + performance.now() - since.current
+    const rect = button.getBoundingClientRect()
+    const hit = { id, x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    setHits((prev) => [...prev, hit])
+    collected.current.add(id)
+    const count = collected.current.size
+    const combo = streak.current
+    combo.count = ms - combo.last < SERIES_GAP ? combo.count + 1 : 1
+    combo.last = ms
+    if (combo.count === 3) {
+      combo.count = 0
+      combo.slowUntil = ms + SLOW_MOTION
+      setSlow(true)
+    }
+    const next = count + lanes.length - 1
+    setSheets((prev) => prev.map((sheet) => (sheet === id ? next : sheet)))
+    onCatch(id, Math.max(1, Math.floor(ms / 10)), count)
+  }
 
-    const handleClick = useCallback(() => {
-        // Получаем текущее количество кликнутых страниц ДО увеличения
-        const currentClickedPages = useGameStore.getState().clickedPages
-
-        // Если это последний календарь (9-й, так как индексация с 0)
-        if (currentClickedPages === 9) {
-            // Принудительно останавливаем mus.mp3 перед финальным экраном
-            soundManager?.stopMusic()
-        } else {
-            // Для всех остальных календарей играем mus.mp3
-            soundManager?.playMusic()
-        }
-
-        incrementClickedPages()
-        onCollect()
-    }, [soundManager, incrementClickedPages, onCollect])
-
-    // Функция для создания безопасных координат (в пределах экрана)
-    const getSafeCoordinates = useCallback((percentX: number, percentY: number) => {
-        const maxX = windowSize.width - 100 // Оставляем 100px от края
-        const maxY = windowSize.height - 100
-        const minX = 50
-        const minY = 50
-
-        return {
-            x: Math.min(Math.max(percentX, minX), maxX),
-            y: Math.min(Math.max(percentY, minY), maxY)
-        }
-    }, [windowSize])
-
-    // Уникальные траектории для каждого из 10 листков (в процентах от экрана)
-    const trajectory = useMemo(() => {
-        const trajectories = [
-            // Листок 0: Круговая траектория в левом верхнем углу (максимально расширенная)
-            {
-                x: [8, 30, 22, 8].map(p => getSafeCoordinates(p * windowSize.width / 100, 10 * windowSize.height / 100).x),
-                y: [10, 10, 28, 10].map(p => getSafeCoordinates(8 * windowSize.width / 100, p * windowSize.height / 100).y)
-            },
-            // Листок 1: Восьмерка в правом верхнем углу (максимально расширенная)
-            {
-                x: [50, 80, 65, 50, 80, 65, 50].map(p => getSafeCoordinates(p * windowSize.width / 100, 10 * windowSize.height / 100).x),
-                y: [10, 20, 30, 20, 10, 20, 10].map(p => getSafeCoordinates(50 * windowSize.width / 100, p * windowSize.height / 100).y)
-            },
-            // Листок 2: Зигзаг в центре (максимально расширенный)
-            {
-                x: [20, 50, 35, 65, 50, 20].map(p => getSafeCoordinates(p * windowSize.width / 100, 25 * windowSize.height / 100).x),
-                y: [25, 35, 42, 35, 25, 25].map(p => getSafeCoordinates(20 * windowSize.width / 100, p * windowSize.height / 100).y)
-            },
-            // Листок 3: Спираль в левом нижнем углу (максимально расширенная)
-            {
-                x: [10, 30, 22, 35, 30, 10].map(p => getSafeCoordinates(p * windowSize.width / 100, 60 * windowSize.height / 100).x),
-                y: [60, 70, 78, 70, 60, 60].map(p => getSafeCoordinates(10 * windowSize.width / 100, p * windowSize.height / 100).y)
-            },
-            // Листок 4: Волна в правом нижнем углу (максимально расширенная)
-            {
-                x: [40, 60, 75, 90, 75, 60, 40].map(p => getSafeCoordinates(p * windowSize.width / 100, 55 * windowSize.height / 100).x),
-                y: [55, 70, 55, 70, 55, 70, 55].map(p => getSafeCoordinates(40 * windowSize.width / 100, p * windowSize.height / 100).y)
-            },
-            // Листок 5: Треугольник в центре (максимально расширенный)
-            {
-                x: [15, 45, 30, 15].map(p => getSafeCoordinates(p * windowSize.width / 100, 20 * windowSize.height / 100).x),
-                y: [20, 20, 40, 20].map(p => getSafeCoordinates(15 * windowSize.width / 100, p * windowSize.height / 100).y)
-            },
-            // Листок 6: Квадрат в правом верхнем углу (максимально расширенный)
-            {
-                x: [35, 70, 70, 35, 35].map(p => getSafeCoordinates(p * windowSize.width / 100, 5 * windowSize.height / 100).x),
-                y: [5, 5, 25, 25, 5].map(p => getSafeCoordinates(35 * windowSize.width / 100, p * windowSize.height / 100).y)
-            },
-            // Листок 7: Ромб в левом центре (максимально расширенный)
-            {
-                x: [3, 25, 40, 25, 3].map(p => getSafeCoordinates(p * windowSize.width / 100, 25 * windowSize.height / 100).x),
-                y: [25, 15, 25, 35, 25].map(p => getSafeCoordinates(3 * windowSize.width / 100, p * windowSize.height / 100).y)
-            },
-            // Листок 8: Змейка в правом центре (максимально расширенная)
-            {
-                x: [30, 55, 75, 95, 75, 55, 30].map(p => getSafeCoordinates(p * windowSize.width / 100, 25 * windowSize.height / 100).x),
-                y: [25, 40, 25, 40, 25, 40, 25].map(p => getSafeCoordinates(30 * windowSize.width / 100, p * windowSize.height / 100).y)
-            },
-            // Листок 9: Случайная траектория в центре (максимально расширенная)
-            {
-                x: [10, 40, 25, 55, 40, 10].map(p => getSafeCoordinates(p * windowSize.width / 100, 40 * windowSize.height / 100).x),
-                y: [40, 50, 60, 50, 40, 40].map(p => getSafeCoordinates(10 * windowSize.width / 100, p * windowSize.height / 100).y)
-            }
-        ]
-
-        return trajectories[id] || trajectories[0]
-    }, [id, getSafeCoordinates, windowSize])
-
-    return (
-        <motion.div
-            className="absolute cursor-pointer z-10 select-none"
-            initial={{
-                x: trajectory.x[0],
-                y: trajectory.y[0],
-                opacity: 0,
-                rotate: 0
-            }}
-            animate={{
-                x: trajectory.x,
-                y: trajectory.y,
-                opacity: 1,
-                rotate: [0, 360, -180, 180, 0]
-            }}
-            transition={{
-                duration: speed,
-                delay: delay,
-                repeat: Infinity,
-                ease: "easeInOut"
-            }}
-            whileHover={{
-                scale: 1.1,
-                rotate: 0
-            }}
-            whileTap={{
-                scale: 0.9
-            }}
-            exit={{
-                scale: 0,
-                opacity: 0,
-                transition: { duration: 0.3 }
-            }}
-            onClick={handleClick}
-            onMouseDown={(e) => e.preventDefault()}
-            onTouchStart={(e) => e.preventDefault()}
+  return (
+    <section className={`round${paused ? ' paused' : ''}`} aria-label="Поймай 10 листков">
+      <div className="score">
+        <strong data-caught={caught} aria-live="polite">
+          {caught} <span>из {TOTAL}</span>
+        </strong>
+        <div className="meter" aria-hidden>
+          {Array.from({ length: TOTAL }, (_, index) => (
+            <i key={index} className={index < caught ? 'filled' : ''} />
+          ))}
+        </div>
+        <div className="clock">
+          <Timer />
+          <time ref={timer} data-timer>
+            00:00,00
+          </time>
+        </div>
+      </div>
+      <div className="field" ref={field}>
+        {sheets.map(
+          (id, lane) =>
+            id < TOTAL && (
+              <div className={`lane lane-${lane}`} key={id}>
+                <button
+                  className="sheet"
+                  style={{
+                    animationDuration: `${6.4 - id * 0.24}s`,
+                    animationDelay: `-${(id * 2.3 + lane * 1.2) % 6.7}s`,
+                  }}
+                  data-sheet={id}
+                  aria-label={`Поймать листок ${id + 1}`}
+                  // Keep the moving target under the pointer until the native click.
+                  // Removing it on pointerdown can send that click to the replay button.
+                  onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+                  onClick={(e) => collect(id, e.currentTarget)}
+                  onKeyDown={(e) => {
+                    if (e.repeat) e.preventDefault()
+                  }}
+                >
+                  <span className="paper" aria-hidden>
+                    <b>3</b>сентября
+                  </span>
+                </button>
+              </div>
+            ),
+        )}
+      </div>
+      {hits.map((hit) => (
+        <span
+          key={hit.id}
+          aria-hidden
+          className="pop"
+          style={{ left: hit.x, top: hit.y }}
+          onAnimationEnd={() => setHits((prev) => prev.filter((item) => item.id !== hit.id))}
         >
-            <Image
-                src="/calendar.png"
-                alt="3 сентября"
-                width={80}
-                height={80}
-                className="drop-shadow-lg"
-                priority={id < 3} // Приоритетная загрузка для первых 3 календарей
-            />
-        </motion.div>
-    )
+          +1
+        </span>
+      ))}
+      <div className="hint">
+        <span className={slow ? 'boost' : ''} aria-live="polite">
+          {slow ? (
+            <>
+              <Zap fill="currentColor" /> Три подряд! Листки замедлились
+            </>
+          ) : (
+            'Поймай три подряд, чтобы замедлить листки'
+          )}
+        </span>
+        {challenge && (
+          <span data-challenge>
+            <Clock3 />
+            Время друга {formatTime(challenge)}
+          </span>
+        )}
+      </div>
+    </section>
+  )
 }

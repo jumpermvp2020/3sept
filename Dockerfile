@@ -1,5 +1,5 @@
 # === Базовый образ с Node.js ===
-FROM node:18-alpine AS base
+FROM node:22-alpine AS base
 RUN apk add --no-cache libc6-compat
 
 # === Установка зависимостей ===
@@ -7,7 +7,7 @@ FROM base AS deps
 WORKDIR /app
 
 # Устанавливаем pnpm глобально
-RUN npm install -g pnpm
+RUN npm install -g pnpm@10.15.1
 
 # Копируем файлы для установки зависимостей
 COPY package.json pnpm-lock.yaml* ./
@@ -20,7 +20,7 @@ FROM base AS builder
 WORKDIR /app
 
 # Устанавливаем pnpm
-RUN npm install -g pnpm
+RUN npm install -g pnpm@10.15.1
 
 # Копируем зависимости из предыдущего этапа
 COPY --from=deps /app/node_modules ./node_modules
@@ -50,7 +50,7 @@ RUN adduser --system --uid 1001 nextjs
 COPY --from=builder --chown=nextjs:nodejs /app/out ./out
 
 # Устанавливаем serve для раздачи статических файлов
-RUN npm install -g serve
+RUN npm install -g serve@14.2.4
 
 # Переключаемся на непривилегированного пользователя
 USER nextjs
@@ -61,7 +61,7 @@ ENV PORT 3000
 
 # Healthcheck для мониторинга
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:3000/ || exit 1
+  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/ || exit 1
 
 # Запускаем сервер для статических файлов
 # Опции: -s (spa mode), -l (listen on port), --cors (enable CORS)
