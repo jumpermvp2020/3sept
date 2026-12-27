@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { Clock3, Timer, Zap } from 'lucide-react'
 import { Hazards } from './Hazards'
 import { Park, Broadcast, Science } from './Story'
+import { parts, type Part } from '@/lib/story'
 import { Matrix } from './Matrix'
 import { Arcade, useArtwork } from './Arcade'
 import { createHazards } from '@/lib/hazards'
@@ -18,22 +19,6 @@ type Props = {
   onCatch: (id: number, ticks: number, caught: number, penaltySeconds: number) => void
 }
 
-const parts = [
-  'leaves',
-  'matrix',
-  'jump1',
-  'more',
-  'jump2',
-  'pursuit',
-  'jump3',
-  'stomp',
-  'science',
-  'platform',
-  'dodge',
-  'race',
-  'final',
-] as const
-type Part = (typeof parts)[number]
 const nextAt: Partial<Record<Part, number>> = { leaves: 3, matrix: 4, more: 7, pursuit: 9 }
 const trips: Partial<Record<Part, string>> = {
   jump1: 'Вместо октября на табло юрский период.',

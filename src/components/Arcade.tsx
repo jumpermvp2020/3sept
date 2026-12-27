@@ -1,71 +1,26 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUp, Crosshair, Repeat2 } from 'lucide-react'
-import { brushes, loadArt, type Key, type Say, type Stage, type StageState } from '@/lib/arcade'
+import { brushes, picture, type Key, type Say, type Stage, type StageState } from '@/lib/arcade'
 import { createJump, createPursuit } from '@/lib/scenes'
-import { scientists } from '@/lib/story'
+import { artwork, parts, type Part as Chapter } from '@/lib/story'
 import { createPlatform, createDodge } from '@/lib/platform'
 import { createRace } from '@/lib/race'
 
 type Part = 'jump1' | 'jump2' | 'jump3' | 'pursuit' | 'platform' | 'dodge' | 'race'
-let art: ReturnType<typeof loadArt> | undefined
-let portraits: HTMLImageElement[]
-function preloadArcade() {
-  art ??= loadArt()
-  portraits ??= scientists.map(({ id }) => {
-    const image = new Image()
-    image.src = '/science-' + id + '.webp'
-    return image
-  })
-  return art
-}
 
 // The menu preloads the first sheets. A slow connection must not cost the player time.
-export function useArtwork(phase: string, classic: boolean) {
+export function useArtwork(phase: Chapter, classic: boolean) {
   const [status, setStatus] = useState<'ready' | 'waiting' | 'error'>('ready')
   const [attempt, retry] = useState(0)
   useLayoutEffect(() => {
     if (classic) return
-    const imagesByName = preloadArcade()
-    const {
-      quest,
-      traffic,
-      september,
-      doc,
-      marty,
-      debate,
-      shock,
-      cameos,
-      park,
-      neo,
-      terminator,
-      tinky,
-      dipsy,
-      laa,
-      po,
-    } = imagesByName
-    if (phase === 'leaves' || phase === 'final') return
-    const needed: Record<string, HTMLImageElement[]> = {
-      matrix: [terminator, neo],
-      jump1: [quest, doc, marty, cameos],
-      jump2: [quest, debate, cameos],
-      jump3: [quest, shock, cameos],
-      more: [park],
-      pursuit: [quest, september],
-      stomp: [quest, tinky, dipsy, laa, po],
-      science: portraits,
-      platform: [quest, september],
-      dodge: [quest, september, cameos],
-      race: [quest, traffic],
-    }
-    const images = needed[phase]
+    const images = artwork[phase].map(picture)
     function check() {
-      setStatus(
-        images.some((i) => i.complete && !i.naturalWidth)
-          ? 'error'
-          : images.every((i) => i.complete)
-            ? 'ready'
-            : 'waiting',
-      )
+      if (images.some((i) => i.complete && !i.naturalWidth)) return setStatus('error')
+      if (images.some((i) => !i.complete)) return setStatus('waiting')
+      setStatus('ready')
+      const next = parts.indexOf(phase) + 1
+      for (const part of parts.slice(next, next + 2)) artwork[part].forEach(picture)
     }
     for (const image of images) {
       image.addEventListener('load', check)
@@ -130,8 +85,7 @@ export function Arcade({ part, paused, say, penalty, complete }: Props) {
     if (paused) return
     const surface = canvas.current!
     const ctx = surface.getContext('2d')!
-    const assets = preloadArcade()
-    const draw = brushes(ctx, assets)
+    const draw = brushes(ctx)
     const run = (stage.current ??= make[part]())
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     const { keys, pressed } = input.current
