@@ -1,24 +1,49 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Hazards } from './Hazards'
-import { createHazards } from '@/lib/hazards'
 import { Clock3, Timer, Zap } from 'lucide-react'
+import { Hazards } from './Hazards'
+import { Matrix } from './Matrix'
+import { Arcade, useArtwork } from './Arcade'
+import { createHazards } from '@/lib/hazards'
 import { formatTime, SERIES_GAP, SLOW_MOTION, TOTAL } from '@/lib/round'
+import { useDialogue } from '@/lib/speech'
+import type { useSoundManager } from '@/lib/soundManager'
 
 type Props = {
   opening: number
   paused: boolean
   challenge: number | null
-  onCatch: (id: number, ticks: number, caught: number) => void
+  sound: ReturnType<typeof useSoundManager>
+  classic: boolean
+  onCatch: (id: number, ticks: number, caught: number, penaltySeconds: number) => void
 }
 
-const lanes = [0, 1, 2]
+const parts = [
+  'leaves',
+  'matrix',
+  'jump1',
+  'more',
+  'jump2',
+  'pursuit',
+  'jump3',
+  'platform',
+  'race',
+  'final',
+] as const
+type Part = (typeof parts)[number]
+const nextAt: Partial<Record<Part, number>> = { leaves: 3, matrix: 4, more: 7, pursuit: 9 }
+const trips: Partial<Record<Part, string>> = {
+  jump1: 'Первый прыжок. Сентябрь, приём!',
+  jump2: 'Второй прыжок. На этот раз точно в октябрь.',
+  jump3: 'Третий прыжок. Машину проще вернуть в салон.',
+}
 
-export function CalendarField({ opening, paused, challenge, onCatch }: Props) {
+export function CalendarField({ opening, paused, challenge, onCatch, sound, classic }: Props) {
+  const [index, setIndex] = useState(0)
+  const part = parts[index]
   const [headline, setHeadline] = useState('')
-  const [sheets, setSheets] = useState(lanes)
+  const [sheets, setSheets] = useState([0, 1, 2])
   const [slow, setSlow] = useState(false)
   const [hits, setHits] = useState<{ id: number; x: number; y: number; miss: boolean }[]>([])
-  const hazards = useRef<ReturnType<typeof createHazards> | null>(null)
   const penalty = useRef(0)
   const timer = useRef<HTMLTimeElement>(null)
   const field = useRef<HTMLDivElement>(null)
@@ -26,17 +51,31 @@ export function CalendarField({ opening, paused, challenge, onCatch }: Props) {
   const since = useRef(0)
   const collected = useRef(new Set<number>())
   const streak = useRef({ last: 0, count: 0, slowUntil: 0 })
+  const hazards = useRef<ReturnType<typeof createHazards> | null>(null)
   const caught = collected.current.size
+  const { status, reload } = useArtwork(part, classic)
+  const blocked = paused || status !== 'ready'
+  const talk = useDialogue(sound.enabled, blocked, sound.audio)
+  const playing = part === 'leaves' || part === 'more'
+  const arcade = part === 'race' || part === 'platform'
 
-  // Count only active time, including the interval between the last frame and a hit.
   useLayoutEffect(() => {
-    if (paused) return
-    hazards.current ??= createHazards(field.current!, opening, setHeadline)
+    if (!playing) return
+    hazards.current = createHazards(field.current!, opening + (part === 'more' ? 2 : 0), setHeadline)
+    return () => {
+      hazards.current = null
+    }
+  }, [part, opening, playing])
+
+  // The wall, cinematics, puzzles and both games share the same clock. Penalties never advance a scene.
+  const partStart = useRef(0)
+  useLayoutEffect(() => {
+    if (blocked) return
     since.current = performance.now()
     let frame: number
     const update = () => {
       const ms = elapsed.current + performance.now() - since.current
-      hazards.current!(ms, ms < streak.current.slowUntil)
+      hazards.current?.(ms - partStart.current, ms < streak.current.slowUntil)
       if (timer.current) timer.current.textContent = formatTime(Math.floor((ms + penalty.current) / 10))
       if (streak.current.slowUntil && ms >= streak.current.slowUntil) {
         streak.current.slowUntil = 0
@@ -49,55 +88,92 @@ export function CalendarField({ opening, paused, challenge, onCatch }: Props) {
       elapsed.current += performance.now() - since.current
       cancelAnimationFrame(frame)
     }
-  }, [paused, opening])
+  }, [blocked])
 
-  function pop(button: HTMLElement, id: number, miss: boolean) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const rect = button.getBoundingClientRect()
+  function advance() {
+    if (paused) return
+    const next = parts[index + 1]
+    if (next === 'more') setSheets([4, 5, 6])
+    else if (next === 'pursuit') setSheets([7, 8])
+    partStart.current = elapsed.current + performance.now() - since.current
+    setHits([])
+    setSlow(false)
+    streak.current = { last: 0, count: 0, slowUntil: 0 }
+    setIndex(index + 1)
+  }
+  function pop(id: number, miss: boolean, button?: HTMLElement) {
+    if (!miss && matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const rect = (button ?? timer.current)?.getBoundingClientRect()
     const hit = {
       id,
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
+      x: rect ? rect.left + rect.width / 2 : window.innerWidth / 2,
+      y: rect ? rect.top + (button ? rect.height / 2 : rect.height + 48) : window.innerHeight * 0.35,
       miss,
     }
     setHits((prev) => [...prev, hit])
   }
-
-  function miss(button: HTMLElement) {
+  function miss(button?: HTMLElement, seconds = 1) {
     if (paused) return
-    penalty.current += 1000
+    penalty.current += seconds * 1000
     streak.current.count = 0
-    pop(button, -penalty.current, true)
+    if (part !== 'matrix') pop(-penalty.current, true, button)
   }
-
-  function collect(id: number, button: HTMLButtonElement) {
-    if (paused || collected.current.has(id) || button.getAttribute('aria-disabled') === 'true') return
+  function collect(id: number, button?: HTMLButtonElement) {
+    if (paused || collected.current.has(id) || button?.getAttribute('aria-disabled') === 'true') return
     const ms = elapsed.current + performance.now() - since.current
-    pop(button, id, false)
     collected.current.add(id)
     const count = collected.current.size
-    const combo = streak.current
-    combo.count = ms - combo.last < SERIES_GAP ? combo.count + 1 : 1
-    combo.last = ms
-    if (combo.count === 3) {
-      combo.count = 0
-      combo.slowUntil = ms + SLOW_MOTION
-      setSlow(true)
+    if (count < TOTAL && !classic && count === nextAt[part]) advance()
+    else if (count < TOTAL) {
+      pop(id, false, button)
+      const combo = streak.current
+      combo.count = ms - combo.last < SERIES_GAP ? combo.count + 1 : 1
+      combo.last = ms
+      if (combo.count === 3) {
+        combo.count = 0
+        combo.slowUntil = ms + SLOW_MOTION
+        setSlow(true)
+      }
+      setSheets((prev) => prev.map((item) => (item === id ? (classic ? count + 2 : TOTAL) : item)))
     }
-    const next = count + lanes.length - 1
-    setSheets((prev) => prev.map((sheet) => (sheet === id ? next : sheet)))
-    onCatch(id, Math.max(1, Math.floor((ms + penalty.current) / 10)), count)
+    onCatch(id, Math.max(1, Math.floor((ms + penalty.current) / 10)), count, penalty.current / 1000)
   }
-
+  const script = { paused, say: talk, penalty: (n: number) => miss(undefined, n), complete: advance }
+  function leaf(id: number, final = false) {
+    return (
+      <button
+        className={final ? 'last-sheet' : 'sheet'}
+        style={
+          final
+            ? undefined
+            : {
+                animationDuration: `${6.4 - id * 0.24}s`,
+                animationDelay: `-${(id * 2.3 + (id % 3) * 1.2) % 6.7}s`,
+              }
+        }
+        data-sheet={id}
+        aria-label={final ? 'Поймать последний листок' : `Поймать листок ${id + 1}`}
+        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+        onClick={(e) => collect(id, e.currentTarget)}
+        onKeyDown={(e) => {
+          if (e.repeat) e.preventDefault()
+        }}
+      >
+        <span className="paper" aria-hidden>
+          <b>3</b>сентября
+        </span>
+      </button>
+    )
+  }
   return (
-    <section className={`round${paused ? ' paused' : ''}`} aria-label="Поймай 10 листков">
+    <section className={`round${paused ? ' paused' : ''}`} data-phase={part} aria-label="Поймай 10 листков">
       <div className="score">
         <strong data-caught={caught} aria-live="polite">
           {caught} <span>из {TOTAL}</span>
         </strong>
         <div className="meter" aria-hidden>
-          {Array.from({ length: TOTAL }, (_, index) => (
-            <i key={index} className={index < caught ? 'filled' : ''} />
+          {Array.from({ length: TOTAL }, (_, i) => (
+            <i key={i} className={i < caught ? 'filled' : ''} />
           ))}
         </div>
         <div className="clock">
@@ -107,36 +183,38 @@ export function CalendarField({ opening, paused, challenge, onCatch }: Props) {
           </time>
         </div>
       </div>
-      <div className="field" ref={field}>
-        {sheets.map(
-          (id, lane) =>
-            id < TOTAL && (
-              <div className={`lane lane-${lane}`} key={id}>
-                <button
-                  className="sheet"
-                  style={{
-                    animationDuration: `${6.4 - id * 0.24}s`,
-                    animationDelay: `-${(id * 2.3 + lane * 1.2) % 6.7}s`,
-                  }}
-                  data-sheet={id}
-                  aria-label={`Поймать листок ${id + 1}`}
-                  // Keep the moving target under the pointer until the native click.
-                  // Removing it on pointerdown can send that click to the replay button.
-                  onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-                  onClick={(e) => collect(id, e.currentTarget)}
-                  onKeyDown={(e) => {
-                    if (e.repeat) e.preventDefault()
-                  }}
-                >
-                  <span className="paper" aria-hidden>
-                    <b>3</b>сентября
-                  </span>
-                </button>
-              </div>
-            ),
-        )}
-        <Hazards onMiss={miss} />
-      </div>
+      {status !== 'ready' ? (
+        <div role="status" className="loading-art">
+          {status === 'waiting' ? (
+            'Печатаем выпуск...'
+          ) : (
+            <button className="primary" onClick={reload}>
+              Загрузить картинки ещё раз
+            </button>
+          )}
+        </div>
+      ) : playing || part === 'pursuit' ? (
+        <div key={part} className="field" ref={field}>
+          {sheets.map(
+            (id, lane) =>
+              id < TOTAL && (
+                <div key={id} className={`lane lane-${part === 'pursuit' ? lane * 2 : lane}`}>
+                  {leaf(id)}
+                </div>
+              ),
+          )}
+          {playing ? <Hazards onMiss={miss} /> : <Arcade part="pursuit" {...script} />}
+        </div>
+      ) : part === 'matrix' ? (
+        <Matrix opening={opening} paused={paused} say={talk} win={() => collect(3)} miss={() => miss()} />
+      ) : part === 'final' ? (
+        <div className="last-page">
+          <strong>И снова...</strong>
+          {leaf(9, true)}
+        </div>
+      ) : (
+        <Arcade key={part} part={part} {...script} />
+      )}
       {hits.map((hit) => (
         <span
           key={hit.id}
@@ -148,23 +226,31 @@ export function CalendarField({ opening, paused, challenge, onCatch }: Props) {
           {hit.miss ? '+1 сек!' : '+1'}
         </span>
       ))}
-      <div className="hint">
-        <span className={slow ? 'boost' : ''} aria-live="polite">
-          {slow ? (
-            <>
-              <Zap fill="currentColor" /> Три подряд! Листки замедлились
-            </>
-          ) : (
-            headline
-          )}
-        </span>
-        {challenge && (
-          <span data-challenge>
-            <Clock3 />
-            Время друга {formatTime(challenge)}
+      {!arcade && part !== 'matrix' && (
+        <div className="hint">
+          <span className={slow ? 'boost' : ''} aria-live="polite">
+            {slow ? (
+              <>
+                <Zap fill="currentColor" />
+                Три подряд! Листки замедлились
+              </>
+            ) : (
+              (trips[part] ??
+              (part === 'final'
+                ? 'Последний клик остановит таймер'
+                : part === 'pursuit'
+                  ? 'Спаси ещё две тройки от огня!'
+                  : headline))
+            )}
           </span>
-        )}
-      </div>
+          {challenge && (
+            <span data-challenge>
+              <Clock3 />
+              Время друга {formatTime(challenge)}
+            </span>
+          )}
+        </div>
+      )}
     </section>
   )
 }

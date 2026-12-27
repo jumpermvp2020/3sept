@@ -3,11 +3,12 @@ import { formatTime } from '@/lib/round'
 
 type Props = {
   challenge: number | null
+  classic: boolean
   onStart: () => void
   onRules: () => void
 }
 
-export function StartButton({ challenge, onStart, onRules }: Props) {
+export function StartButton({ challenge, classic, onStart, onRules }: Props) {
   return (
     <section className="intro">
       <div className="urgent">Экстренный выпуск</div>
@@ -17,9 +18,16 @@ export function StartButton({ challenge, onStart, onRules }: Props) {
         <em>не будет!</em>
       </h1>
       <p>
-        Поймай <strong>10 листков</strong> календаря на скорость.
-        <br />
-        На каждом, естественно, <strong>3 сентября.</strong>
+        {classic ? (
+          <>
+            Поймай <strong>10 листков</strong> календаря на скорость.
+          </>
+        ) : (
+          <>
+            Поймай <strong>10 троек</strong>, отбейся от майора
+            <br /> и попробуй уехать из <strong>3 сентября.</strong>
+          </>
+        )}
       </p>
       {challenge && (
         <div className="challenge" data-challenge>

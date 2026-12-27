@@ -35,6 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <link rel="preload" href="/september.webp" as="image" />
         <link rel="preload" href="/invaders.webp" as="image" />
+        <link rel="preload" href="/quest.webp" as="image" />
         {/* Яндекс.Метрика */}
         <Script
           id="yandex-metrika"

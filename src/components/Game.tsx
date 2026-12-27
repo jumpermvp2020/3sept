@@ -18,9 +18,11 @@ import { ShareButton } from './ShareButton'
 export default function Game() {
   const [screen, setScreen] = useState<'menu' | 'round' | 'finish'>('menu')
   const [dialog, setDialog] = useState<'pause' | 'rules' | null>(null)
+  const [classic, setClassic] = useState(false)
+  const bestKey = classic ? 'best' : 'adventure-best'
   const [best, setBest] = useState<number | null>(null)
   const [challenge, setChallenge] = useState<number | null>(null)
-  const [result, setResult] = useState({ time: 0, record: false })
+  const [result, setResult] = useState({ time: 0, record: false, penaltySeconds: 0 })
   const [round, setRound] = useState(0)
   const [firstScene, setFirstScene] = useState(0)
   const opening = (firstScene + 2 * Math.max(0, round - 1)) % scenes.length
@@ -31,12 +33,19 @@ export default function Game() {
   const finished = screen === 'finish'
 
   useEffect(() => {
-    setBest(readTime(preference('best')))
     const time = challengeTime(location.search)
+    const old = !!time && new URLSearchParams(location.search).get('game') !== 'trip'
+    setClassic(old)
+    setBest(readTime(preference(old ? 'best' : 'adventure-best')))
     setChallenge(time)
     if (time) {
       const first = new URLSearchParams(location.search).get('scene')
-      setFirstScene(Math.max(0, scenes.findIndex((name) => name === first)))
+      setFirstScene(
+        Math.max(
+          0,
+          scenes.findIndex((name) => name === first),
+        ),
+      )
     }
   }, [])
 
@@ -78,6 +87,9 @@ export default function Game() {
     if (challenge) {
       history.replaceState(null, '', '/')
       setChallenge(null)
+      setClassic(false)
+      setFirstScene(0)
+      setBest(readTime(preference('adventure-best')))
     }
   }
 
@@ -94,7 +106,7 @@ export default function Game() {
     analytics.trackGameStart()
   }
 
-  function onCatch(id: number, time: number, caught: number) {
+  function onCatch(id: number, time: number, caught: number, penaltySeconds: number) {
     const seconds = Math.floor(time / 100)
     metrika.trackCalendarClick(id, seconds)
     analytics.trackCalendarClick(id, seconds)
@@ -103,11 +115,11 @@ export default function Game() {
       return
     }
 
-    const previous = readTime(preference('best')) ?? best
+    const previous = readTime(preference(bestKey)) ?? best
     const record = previous === null || time < previous
-    if (record) preference('best', String(time))
+    if (record) preference(bestKey, String(time))
     setBest(record ? time : previous)
-    setResult({ time, record })
+    setResult({ time, record, penaltySeconds })
     setScreen('finish')
     if (sound.enabled) sound.play('final', true, true)
     metrika.trackGameVictory(seconds, caught)
@@ -161,6 +173,8 @@ export default function Game() {
       {playing ? (
         <CalendarField
           key={round}
+          classic={classic}
+          sound={sound}
           opening={opening}
           paused={!!dialog}
           challenge={challenge}
@@ -170,9 +184,20 @@ export default function Game() {
         <>
           <div className="poster">
             {finished ? (
-              <VictoryScreen {...result} scene={scenes[opening]} challenge={challenge} onStart={start} />
+              <VictoryScreen
+                classic={classic}
+                {...result}
+                scene={scenes[opening]}
+                challenge={challenge}
+                onStart={start}
+              />
             ) : (
-              <StartButton onStart={start} onRules={() => setDialog('rules')} challenge={challenge} />
+              <StartButton
+                classic={classic}
+                onStart={start}
+                onRules={() => setDialog('rules')}
+                challenge={challenge}
+              />
             )}
             <FrontPage />
           </div>
@@ -187,6 +212,7 @@ export default function Game() {
       {dialog && (
         <RulesDialog
           key={dialog}
+          classic={classic}
           rules={dialog === 'rules'}
           onClose={closeDialog}
           onRules={() => setDialog('rules')}

@@ -1,0 +1,403 @@
+.round[data-phase] {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.scene,
+.last-page,
+.matrix {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+.playfield {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.scene {
+  background: radial-gradient(#3b221718 1px, transparent 1px) center / 8px 8px;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 3px var(--ink);
+}
+.loading-art {
+  display: grid;
+  place-items: center;
+  font: italic 800 24px/1.2 var(--serif);
+}
+.route-meter {
+  height: 5px;
+  position: absolute;
+  inset: auto 0 0;
+  background: #181512b3;
+}
+.route-meter div {
+  height: 100%;
+  background: #ffdd20;
+}
+.gamepad {
+  padding: 16px 0 19px;
+  gap: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.objective {
+  font: 740 clamp(17px, 1.9vw, 26px) / 1.2 var(--serif);
+  letter-spacing: -0.025em;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.controls button {
+  min-height: 54px;
+  min-width: 56px;
+  padding: 0 14px;
+  font:
+    650 17px/1 Oswald,
+    sans-serif;
+  text-transform: uppercase;
+  gap: 7px;
+  border: 2px solid;
+  background: #fff9df;
+  box-shadow: 2px 3px var(--ink);
+  touch-action: none;
+  transition: none;
+}
+.controls button:active {
+  background: #ffc800;
+  box-shadow: 1px 1px var(--ink);
+}
+.controls [data-control='fire'],
+.controls [data-control='gas'] {
+  background: var(--red);
+  color: white;
+  border-color: var(--ink);
+}
+.controls [data-control='switch'] {
+  background: #ffcf17;
+  min-width: 148px;
+}
+.controls kbd {
+  font:
+    600 12px/1.1 Golos,
+    sans-serif;
+  border: 1px solid;
+  padding: 3px;
+  min-width: 20px;
+  opacity: 0.77;
+}
+.controls svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.6;
+}
+@media (hover: none), (max-width: 1070px) {
+  .controls kbd {
+    display: none;
+  }
+  .controls [data-control='switch'] {
+    min-width: 118px;
+  }
+}
+@media (max-width: 870px) {
+  .gamepad {
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 15px 0 max(12px, env(safe-area-inset-bottom));
+  }
+  .controls {
+    width: 100%;
+    gap: 6px;
+  }
+  .controls button {
+    flex: 1;
+    max-width: 140px;
+    padding: 0 4px;
+    min-width: 0;
+    font-size: clamp(14px, 3.65vw, 17px);
+    min-height: 56px;
+  }
+  .controls [data-control='switch'] {
+    min-width: 0;
+    flex: 1.52;
+  }
+  .controls [data-control='left'],
+  .controls [data-control='right'] {
+    flex: 0.73;
+  }
+  .controls b + svg,
+  .controls svg:has(+ b) {
+    display: none;
+  }
+  .objective {
+    font-size: 18px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .gamepad {
+    flex-direction: row;
+    gap: 8px;
+    padding: 6px 0;
+  }
+  .objective {
+    font:
+      700 14px/1.1 Golos,
+      sans-serif;
+    max-width: 35%;
+    min-width: 25%;
+  }
+  .controls {
+    width: auto;
+    flex: 1;
+    justify-content: flex-end;
+  }
+  .controls button {
+    min-height: 40px;
+    min-width: 0;
+    font-size: 14px;
+  }
+}
+[data-phase='pursuit'] .lane {
+  z-index: 1;
+  pointer-events: none;
+}
+[data-phase='pursuit'] .sheet {
+  pointer-events: auto;
+}
+[data-phase='pursuit'] .lane-2 {
+  animation: unveil 2.9s step-end backwards;
+}
+@keyframes unveil {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+@keyframes enter-code {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.matrix {
+  animation: enter-code 0.51s ease-out;
+  background: radial-gradient(ellipse at center, #153d22 0%, #04160f 56%, #020907 100%);
+  color: #b8ffba;
+  display: grid;
+  place-items: center;
+  border: 3px solid #16261c;
+  box-shadow: 3px 4px #110c08;
+}
+.digits {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-around;
+  pointer-events: none;
+  opacity: 0.58;
+}
+.digits i {
+  font: 800 clamp(12px, 1.7vw, 22px) / 1 monospace;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  color: #36ec72;
+  text-shadow: 0 0 6px #06d969;
+  opacity: 0.5;
+  overflow-wrap: anywhere;
+  white-space: nowrap;
+  animation: code-rain linear infinite;
+  mask-image: linear-gradient(transparent, #000);
+}
+.digits i:nth-child(3n) {
+  opacity: 0.86;
+}
+@keyframes code-rain {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(110%);
+  }
+}
+.matrix::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(transparent 0 3px, #002d201f 3px 4px);
+}
+.console {
+  position: relative;
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: clamp(11px, 2.6vh, 32px);
+  text-align: center;
+}
+.console:has([disabled]) {
+  animation: glitch 0.37s ease-out;
+}
+@keyframes glitch {
+  12%,
+  44%,
+  80% {
+    transform: translateX(-9px) skewX(-2deg);
+    filter: drop-shadow(6px 0 red);
+  }
+  25%,
+  61% {
+    transform: translateX(8px) skewX(2deg);
+    filter: drop-shadow(-7px 2px cyan);
+  }
+}
+.metal {
+  background: url(/quest.webp) 66.67% 0 / 400% 208% no-repeat;
+  width: min(37vw, 22vh, 198px);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 0 16px #83ff7140);
+}
+.console h2 {
+  font:
+    700 clamp(23px, 5.7vw, 49px) / 1.08 Oswald,
+    sans-serif;
+  letter-spacing: 0;
+  color: #fff;
+  text-transform: uppercase;
+  text-shadow: 0 0 12px #000;
+}
+.console strong {
+  color: #c4fdcb;
+  text-shadow: 2px 2px 5px #000;
+  font: 700 clamp(13px, 3vw, 21px) / 1.2 monospace;
+}
+.console:has([disabled]) strong {
+  color: #ffdc45;
+}
+.codes {
+  display: flex;
+  gap: clamp(6px, 1.7vw, 28px);
+  justify-content: center;
+  width: 100%;
+}
+.matrix .codes button {
+  color: #8ff5a6;
+  background: #04190e;
+  padding: 0;
+  width: min(27%, 160px, 20vh);
+  aspect-ratio: 0.95;
+  border: 2px solid;
+  flex-direction: column;
+  gap: 0.37em;
+  box-shadow: 2px 3px;
+  border-radius: 2px;
+  font: 700 min(5.2vw, 3.8vh, 38px) / 1.05 monospace;
+  transition: none;
+}
+.codes button span {
+  font-size: 0.7em;
+}
+.matrix .codes button:disabled {
+  color: #ff7057;
+  transform: rotate(-6deg);
+  cursor: default;
+}
+.matrix .codes button:is(:focus-visible, :hover):enabled {
+  color: #102517;
+  background: #aeffbc;
+  border-color: #14371c;
+  outline: 2px solid #feffbb;
+}
+.last-page {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 3vh;
+  background:
+    repeating-conic-gradient(from 5deg at 50% 57%, #ddb75b45 0 5deg, transparent 5deg 12deg),
+    radial-gradient(#fdf6d7 8%, #dfbc55);
+  border: 2px solid;
+  box-shadow: 3px 4px;
+}
+.last-page strong {
+  font: italic 880 clamp(32px, 8vh, 87px) / 1 var(--serif);
+  letter-spacing: -0.04em;
+  transform: rotate(-3deg);
+}
+.last-page .last-sheet {
+  width: min(53vw, 29vh, 250px);
+  aspect-ratio: 0.81;
+  font-size: min(8.4vw, 4.6vh, 39px);
+  transform: rotate(6deg);
+  animation: beckon 1.4s ease-in-out infinite alternate;
+  transition: none;
+}
+@keyframes beckon {
+  to {
+    transform: rotate(-4deg) scale(1.07);
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .console {
+    gap: 7px;
+  }
+  .console h2 {
+    font-size: 23px;
+  }
+  .metal {
+    position: absolute;
+    top: 12%;
+    left: 5.5%;
+    width: 19vw;
+    max-width: 35vh;
+  }
+  .console strong {
+    font-size: 14px;
+  }
+  .codes {
+    gap: 12px;
+  }
+  .matrix .codes button {
+    font-size: min(5vw, 4.5vh);
+    width: min(16%, 20vh);
+    aspect-ratio: 1.35;
+  }
+}
+.paused .matrix,
+.paused .digits i,
+.paused .last-page .last-sheet,
+.paused .matrix .console,
+.paused[data-phase='pursuit'] .lane-2 {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .matrix,
+  .matrix .console,
+  .digits i,
+  .last-page .last-sheet {
+    animation: none;
+  }
+  .round[data-phase] .hint span:first-child {
+    display: flex;
+  }
+  .round[data-phase] .pop.miss {
+    display: block;
+    transform: translate(-50%, -50%);
+    animation-name: unveil;
+    animation-direction: reverse;
+  }
+}

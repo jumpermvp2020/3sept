@@ -5,12 +5,14 @@ import { ShareButton } from './ShareButton'
 type Props = {
   time: number
   scene: string
+  classic: boolean
   challenge: number | null
   record: boolean
+  penaltySeconds: number
   onStart: () => void
 }
 
-export function VictoryScreen({ time, scene, challenge, record, onStart }: Props) {
+export function VictoryScreen({ time, scene, classic, challenge, record, penaltySeconds, onStart }: Props) {
   return (
     <section className="intro finish" data-finish>
       <div className="fall" aria-hidden>
@@ -24,7 +26,12 @@ export function VictoryScreen({ time, scene, challenge, record, onStart }: Props
         <em>снова 3-е!</em>
       </h1>
       <div role="status">
-        <p>Все 10 листков твои{record ? '. Новый рекорд!' : '!'}</p>
+        <p>
+          {penaltySeconds
+            ? formatTime(time - penaltySeconds * 100) + ' + ' + penaltySeconds + ' с штрафа'
+            : 'Все 10 листков твои'}
+          {record ? '. Новый рекорд!' : '!'}
+        </p>
         <strong className="result">{formatTime(time)}</strong>
         {challenge && (
           <div className="challenge" data-challenge>
@@ -38,7 +45,7 @@ export function VictoryScreen({ time, scene, challenge, record, onStart }: Props
           <RotateCcw />
           Ещё раз
         </button>
-        <ShareButton time={time} scene={scene} />
+        <ShareButton classic={classic} time={time} scene={scene} />
       </div>
     </section>
   )
