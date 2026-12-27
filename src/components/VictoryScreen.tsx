@@ -4,12 +4,13 @@ import { ShareButton } from './ShareButton'
 
 type Props = {
   time: number
+  scene: string
   challenge: number | null
   record: boolean
   onStart: () => void
 }
 
-export function VictoryScreen({ time, challenge, record, onStart }: Props) {
+export function VictoryScreen({ time, scene, challenge, record, onStart }: Props) {
   return (
     <section className="intro finish" data-finish>
       <div className="fall" aria-hidden>
@@ -37,7 +38,7 @@ export function VictoryScreen({ time, challenge, record, onStart }: Props) {
           <RotateCcw />
           Ещё раз
         </button>
-        <ShareButton time={time} />
+        <ShareButton time={time} scene={scene} />
       </div>
     </section>
   )

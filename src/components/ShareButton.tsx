@@ -2,9 +2,9 @@ import { Check, Share2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { formatTime } from '@/lib/round'
 
-export function ShareButton({ time }: { time?: number }) {
+export function ShareButton({ time, scene = 'patrol' }: { time?: number; scene?: string }) {
   const [status, setStatus] = useState<'ready' | 'copied' | 'manual'>('ready')
-  const url = 'https://3sept.ru/' + (time ? '?t=' + time : '')
+  const url = 'https://3sept.ru/' + (time ? `?t=${time}&scene=${scene}` : '')
   const text = time
     ? `10 листков за ${formatTime(time)}. Всё равно 3 сентября! Сможешь быстрее?`
     : 'Четвёртого не будет! За сколько ты поймаешь 10 листков календаря?'

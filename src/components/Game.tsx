@@ -4,6 +4,7 @@ import { FrontPage } from './FrontPage'
 import { House, Pause, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { challengeTime, preference, readTime, TOTAL } from '@/lib/round'
+import { scenes } from '@/lib/hazards'
 import { useSoundManager } from '@/lib/soundManager'
 import { useYandexMetrika } from '@/lib/yandexMetrika'
 import { useGoogleAnalytics } from '@/lib/googleAnalytics'
@@ -21,6 +22,8 @@ export default function Game() {
   const [challenge, setChallenge] = useState<number | null>(null)
   const [result, setResult] = useState({ time: 0, record: false })
   const [round, setRound] = useState(0)
+  const [firstScene, setFirstScene] = useState(0)
+  const opening = (firstScene + 2 * Math.max(0, round - 1)) % scenes.length
   const sound = useSoundManager()
   const metrika = useYandexMetrika(104007551)
   const analytics = useGoogleAnalytics()
@@ -29,7 +32,12 @@ export default function Game() {
 
   useEffect(() => {
     setBest(readTime(preference('best')))
-    setChallenge(challengeTime(location.search))
+    const time = challengeTime(location.search)
+    setChallenge(time)
+    if (time) {
+      const first = new URLSearchParams(location.search).get('scene')
+      setFirstScene(Math.max(0, scenes.findIndex((name) => name === first)))
+    }
   }, [])
 
   function pause() {
@@ -151,12 +159,18 @@ export default function Game() {
         )}
       </header>
       {playing ? (
-        <CalendarField key={round} paused={!!dialog} challenge={challenge} onCatch={onCatch} />
+        <CalendarField
+          key={round}
+          opening={opening}
+          paused={!!dialog}
+          challenge={challenge}
+          onCatch={onCatch}
+        />
       ) : (
         <>
           <div className="poster">
             {finished ? (
-              <VictoryScreen {...result} challenge={challenge} onStart={start} />
+              <VictoryScreen {...result} scene={scenes[opening]} challenge={challenge} onStart={start} />
             ) : (
               <StartButton onStart={start} onRules={() => setDialog('rules')} challenge={challenge} />
             )}

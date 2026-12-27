@@ -1,4 +1,13 @@
-const enemies = [
+const cast = [
+  ['major', 'Товарищ майор', 'Документики!'],
+  ['prosecutor', 'Прокурор', 'Протестую!'],
+  ['dog', 'Дворняга', 'Гав!'],
+  ['sumo', 'Сумоист', 'Ха-ха-ха!'],
+  ['fire', 'Костёр', ''],
+  ['fire2', 'Костёр', ''],
+  ['rowan', 'Рябина', 'Пли!'],
+  ['buckwheat', 'Гречка', 'Гречка'],
+  ['rice', 'Рис', 'Рис'],
   ['star', 'Певец', 'Ля-я-я!'],
   ['rex', 'Тираннозавр', 'Кусь!'],
   ['toad', 'Жаба-мутант', 'Пиу-пиу!'],
@@ -19,7 +28,7 @@ export function Hazards({ onMiss }: { onMiss: (button: HTMLElement) => void }) {
           <b>4</b>сентября
         </span>
       </button>
-      {enemies.map(([id, name, caption]) => (
+      {cast.map(([id, name, caption]) => (
         <button
           key={id}
           hidden
@@ -29,9 +38,14 @@ export function Hazards({ onMiss }: { onMiss: (button: HTMLElement) => void }) {
           onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
           onClick={(e) => onMiss(e.currentTarget)}
         >
-          <i aria-hidden>{caption}</i>
+          {caption && <i aria-hidden>{caption}</i>}
         </button>
       ))}
+      <div className="downpour" aria-hidden />
+      {Array.from({ length: 8 }, (_, id) => (
+        <span key={id} className="shot" hidden aria-hidden />
+      ))}
+      <div className="bout" hidden aria-hidden />
       <svg className="laser-sight" aria-hidden="true">
         <path id="beams" />
         <use href="#beams" />
